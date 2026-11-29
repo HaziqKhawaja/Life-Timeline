@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { logout, refreshTimeline } from "@/app/actions";
+import ThemeToggle from "./ThemeToggle";
 import s from "./timeline.module.css";
 
 interface Props {
@@ -18,6 +19,7 @@ export default function HeaderActions({ source, canLock }: Props) {
           Mock data
         </span>
       )}
+      <ThemeToggle />
       <button
         className={s.iconBtn}
         onClick={() => startRefresh(() => refreshTimeline())}

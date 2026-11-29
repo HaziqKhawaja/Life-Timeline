@@ -34,12 +34,18 @@
   opacity: 0;
 }
 @media (prefers-color-scheme: dark) {
-  .night {
+  :global(:root:not([data-theme="light"])) .night {
     opacity: 0.8;
   }
-  .particles[data-active] {
+  :global(:root:not([data-theme="light"])) .particles[data-active] {
     opacity: 0.75;
   }
+}
+:global(:root[data-theme="dark"]) .night {
+  opacity: 0.8;
+}
+:global(:root[data-theme="dark"]) .particles[data-active] {
+  opacity: 0.75;
 }
 
 /* Animations only run for the visible season. */

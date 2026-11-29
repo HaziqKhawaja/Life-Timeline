@@ -17,8 +17,9 @@
   color-scheme: light;
 }
 
+/* Dark palette: follows the OS unless the user picked a theme (data-theme on <html>). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #141412;
     --surface: #1d1c1a;
     --panel: #22211e;
@@ -36,6 +37,25 @@
     --shadow-lg: 0 24px 60px rgb(0 0 0 / 0.6);
     color-scheme: dark;
   }
+}
+
+:root[data-theme="dark"] {
+  --bg: #141412;
+  --surface: #1d1c1a;
+  --panel: #22211e;
+  --empty: #181816;
+  --fg: #ecebe7;
+  --muted: #9a968d;
+  --border: #2e2d29;
+  --border-strong: #45433d;
+  --hover: #282724;
+  --accent: #7aa2ff;
+  --frost: rgb(29 28 26 / 0.72);
+  --glow: rgb(0 0 0 / 0.6);
+  --scrim: rgb(0 0 0 / 0.55);
+  --shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 24px 60px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
 }
 
 * {
