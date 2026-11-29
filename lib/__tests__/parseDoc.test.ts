@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDocTabs, tabLabel } from "../parseDoc";
+import { fitnessFallbackTitle, parseDocTabs, tabLabel } from "../parseDoc";
 import type { DocTab } from "../types";
 
 const p = (text: string) => ({ type: "paragraph" as const, text });
@@ -285,5 +285,45 @@ describe("tabLabel", () => {
     expect(tabLabel("Timeline - Travel")).toBe("Travel");
     expect(tabLabel("Walking Seasons")).toBe("Fitness");
     expect(tabLabel("Animes Watched")).toBe("Animes Watched");
+  });
+});
+
+describe("fitness title fallback", () => {
+  it("derives a title from the row's other cells", () => {
+    expect(fitnessFallbackTitle("Walk | 12345 steps")).toBe("12,345 Steps");
+    expect(fitnessFallbackTitle("8,200 Steps")).toBe("8,200 Steps");
+    expect(fitnessFallbackTitle("12k steps")).toBe("12k Steps");
+    expect(fitnessFallbackTitle("Cycling along the river, 3000 steps")).toBe("Bike Ride");
+    expect(fitnessFallbackTitle("biked to school")).toBe("Bike Ride");
+    expect(fitnessFallbackTitle("Morning run")).toBe("Run");
+    expect(fitnessFallbackTitle("brunch")).toBe("");
+    expect(fitnessFallbackTitle("Workout")).toBe("");
+  });
+
+  it("applies only to blank titles in the Fitness tab", () => {
+    const d = parseDocTabs([
+      {
+        title: "Walking Seasons",
+        blocks: [
+          t(
+            ["Route", "Category/Stats", "Notes", "Date"],
+            ["", "Walk", "10500 steps", "July 2 2018"],
+            ["", "", "Went for a run", "July 3 2018"],
+            ["", "", "Bike ride downtown", "July 4 2018"],
+            ["Fitpark", "", "5000 steps", "July 5 2018"],
+            ["", "Workout", "", "July 6 2018"],
+          ),
+        ],
+      },
+      { title: "Uni", blocks: [t(["Name", "Notes", "Date"], ["", "run", "Sept 1 2026"])] },
+    ]);
+    expect(d.entries.map((e) => e.title)).toEqual([
+      "10,500 Steps",
+      "Run",
+      "Bike Ride",
+      "Fitpark",
+      "(untitled)",
+      "(untitled)",
+    ]);
   });
 });
