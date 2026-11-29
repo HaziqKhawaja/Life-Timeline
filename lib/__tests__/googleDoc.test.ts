@@ -160,7 +160,7 @@ describe("docJsonToTabs", () => {
 
   it("feeds parseDocTabs end to end", () => {
     const data = parseDocTabs(docJsonToTabs(fixture));
-    expect(data.tabs).toEqual(["Animes Watched", "Uni", "Walking Seasons"]);
+    expect(data.tabs).toEqual(["Animes Watched", "Uni", "Fitness"]);
     const naruto = data.entries.find((e) => e.title === "Naruto");
     expect(naruto).toMatchObject({ tab: "Animes Watched", start: "2021-04-01", end: "2021-06-30" });
     const dn = data.entries.find((e) => e.title.startsWith("Death Note"));

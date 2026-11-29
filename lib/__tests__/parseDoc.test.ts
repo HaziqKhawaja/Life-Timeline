@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDocTabs } from "../parseDoc";
+import { parseDocTabs, tabLabel } from "../parseDoc";
 import type { DocTab } from "../types";
 
 const p = (text: string) => ({ type: "paragraph" as const, text });
@@ -54,7 +54,7 @@ describe("parseDocTabs real examples", () => {
   const data = parseDocTabs([animes, uni, walking]);
 
   it("lists tabs in order", () => {
-    expect(data.tabs).toEqual(["Animes Watched", "Uni", "Walking Seasons"]);
+    expect(data.tabs).toEqual(["Animes Watched", "Uni", "Fitness"]);
   });
 
   it("parses animes incl. undated", () => {
@@ -92,7 +92,7 @@ describe("parseDocTabs real examples", () => {
   });
 
   it("parses walking with whole-cell category", () => {
-    const w = data.entries.filter((e) => e.tab === "Walking Seasons");
+    const w = data.entries.filter((e) => e.tab === "Fitness");
     expect(w.map((e) => [e.title, e.category, e.start])).toEqual([
       ["Fitpark", "Workout", "2018-07-02"],
       ["Stony Trail Left", "Run", "2018-07-17"],
@@ -272,5 +272,18 @@ describe("parseDocTabs edge cases", () => {
       { title: "Alpha", blocks: [row] },
     ]);
     expect(d.entries.map((e) => e.tab)).toEqual(["Zed", "Alpha"]);
+  });
+});
+
+describe("tabLabel", () => {
+  it("drops journal tabs, strips 'timeline', renames walking seasons", () => {
+    expect(tabLabel("Journal of Life")).toBeNull();
+    expect(tabLabel("Diary")).toBeNull();
+    expect(tabLabel("Dream Diary")).toBeNull();
+    expect(tabLabel("Timeline")).toBeNull();
+    expect(tabLabel("Uni Timeline")).toBe("Uni");
+    expect(tabLabel("Timeline - Travel")).toBe("Travel");
+    expect(tabLabel("Walking Seasons")).toBe("Fitness");
+    expect(tabLabel("Animes Watched")).toBe("Animes Watched");
   });
 });

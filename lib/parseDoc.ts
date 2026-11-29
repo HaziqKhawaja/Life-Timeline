@@ -20,11 +20,30 @@ function findCol(headers: string[], pred: (h: string) => boolean): number {
   return headers.findIndex(pred);
 }
 
-export function parseDocTabs(tabs: DocTab[]): TimelineData {
+/** Tabs that are prose (not timeline data) and get no chip: any journal or diary tab. */
+const EXCLUDED_TAB = /\b(journal|diary|diaries)\b/i;
+/** Display names for tabs, keyed by lowercased doc tab title. */
+const TAB_RENAMES: Record<string, string> = { "walking seasons": "Fitness" };
+
+/** Maps a doc tab title to its chip label, or null if the tab should be skipped. */
+export function tabLabel(title: string): string | null {
+  const key = title.trim().toLowerCase();
+  if (EXCLUDED_TAB.test(key)) return null;
+  if (TAB_RENAMES[key]) return TAB_RENAMES[key];
+  const stripped = title.replace(/\btimelines?\b/gi, "").replace(/\s{2,}/g, " ").replace(/^[\s\-–—:|]+|[\s\-–—:|]+$/g, "");
+  if (!stripped) return null;
+  return TAB_RENAMES[stripped.toLowerCase()] ?? stripped;
+}
+
+export function parseDocTabs(rawTabs: DocTab[]): TimelineData {
+  const tabs = rawTabs.flatMap((t) => {
+    const title = tabLabel(t.title);
+    return title ? [{ ...t, title }] : [];
+  });
   const entries: Entry[] = [];
   const undated: UndatedEntry[] = [];
   const usedIds = new Set<string>();
-  const tabOrder = tabs.map((t) => t.title);
+  const tabOrder = [...new Set(tabs.map((t) => t.title))];
 
   for (const tab of tabs) {
     let ctxYear: number | undefined;
