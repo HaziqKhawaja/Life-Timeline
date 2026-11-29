@@ -1,0 +1,231 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { layoutMonth, MONTH_NAMES, tabColor } from "@/lib/calendarLayout";
+import { pickSeason, seasonOf, type Season } from "@/lib/season";
+import type { ISODate, TimelineData } from "@/lib/types";
+import HeaderActions from "./HeaderActions";
+import MonthMini from "./MonthMini";
+import MonthModal from "./MonthModal";
+import SeasonBackdrop from "./SeasonBackdrop";
+import UndatedList from "./UndatedList";
+import s from "./timeline.module.css";
+
+interface Props {
+  data: TimelineData;
+  initialYear: number;
+  today: ISODate;
+  source: "google" | "mock";
+  canLock: boolean;
+}
+
+export default function Timeline({ data, initialYear, today, source, canLock }: Props) {
+  const [year, setYear] = useState(initialYear);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [openMonth, setOpenMonth] = useState<number | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const todayYear = Number(today.slice(0, 4));
+  const todayMonth = Number(today.slice(5, 7));
+  const [season, setSeason] = useState<Season>(() => seasonOf(initialYear === todayYear ? todayMonth : 1));
+
+  // The backdrop shows the season most of the visible month cards (≥ half on screen) belong to.
+  const updateSeason = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const view = el.getBoundingClientRect();
+    const centre = (view.left + view.right) / 2;
+    const visible: { month: number; dist: number }[] = [];
+    Array.from(el.children).forEach((child, i) => {
+      const r = child.getBoundingClientRect();
+      const overlap = Math.min(r.right, view.right) - Math.max(r.left, view.left);
+      if (overlap >= r.width / 2) visible.push({ month: i + 1, dist: Math.abs((r.left + r.right) / 2 - centre) });
+    });
+    visible.sort((a, b) => a.dist - b.dist);
+    const next = pickSeason(visible.map((v) => v.month));
+    if (next) setSeason(next);
+  }, []);
+
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    let frame = 0;
+    const onChange = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(updateSeason);
+    };
+    onChange();
+    el.addEventListener("scroll", onChange, { passive: true });
+    window.addEventListener("resize", onChange);
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener("scroll", onChange);
+      window.removeEventListener("resize", onChange);
+    };
+  }, [updateSeason]);
+
+  const [minYear, maxYear] = useMemo(() => {
+    let lo = initialYear;
+    let hi = initialYear;
+    for (const e of data.entries) {
+      lo = Math.min(lo, Number(e.start.slice(0, 4)));
+      hi = Math.max(hi, Number(e.end.slice(0, 4)));
+    }
+    return [lo, hi];
+  }, [data.entries, initialYear]);
+
+  const visible = useMemo(() => data.entries.filter((e) => !hidden.has(e.tab)), [data.entries, hidden]);
+
+  const yearStart = `${year}-01-01`;
+  const yearEnd = `${year}-12-31`;
+  const countsByTab = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const e of data.entries) {
+      if (e.start <= yearEnd && e.end >= yearStart) counts.set(e.tab, (counts.get(e.tab) ?? 0) + 1);
+    }
+    return counts;
+  }, [data.entries, yearStart, yearEnd]);
+
+  const months = useMemo(() => Array.from({ length: 12 }, (_, i) => layoutMonth(year, i + 1, visible)), [year, visible]);
+  const colorOf = useCallback((tab: string) => tabColor(data.tabs, tab), [data.tabs]);
+
+  // On year change, jump to the current month when viewing this year, else to January.
+  // Instant on first render, smooth afterwards.
+  const firstScroll = useRef(true);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const target = year === todayYear ? (el.children[todayMonth - 1] as HTMLElement | undefined) : undefined;
+    const left = target ? target.offsetLeft - el.offsetLeft - parseFloat(getComputedStyle(el).paddingLeft) : 0;
+    el.scrollTo({ left, behavior: firstScroll.current ? "instant" : "smooth" });
+    firstScroll.current = false;
+    // If the scroll position doesn't change, no scroll event fires; re-check anyway.
+    const frame = requestAnimationFrame(updateSeason);
+    return () => cancelAnimationFrame(frame);
+  }, [year, todayYear, todayMonth, updateSeason]);
+
+  // Vertical mouse-wheel scrolls the month strip sideways.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const onWheel = (ev: WheelEvent) => {
+      if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY) || ev.ctrlKey) return;
+      const atStart = el.scrollLeft <= 0 && ev.deltaY < 0;
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 && ev.deltaY > 0;
+      if (atStart || atEnd) return;
+      ev.preventDefault();
+      el.scrollBy({ left: ev.deltaY * 1.2 });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const scrollByCards = (dir: number) => {
+    const el = scroller.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  };
+
+  // ←/→ or J/L scroll the months; with Shift they change the year.
+  // Disabled while the month modal is open, since it uses the arrows itself.
+  useEffect(() => {
+    if (openMonth !== null) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.metaKey || ev.ctrlKey || ev.altKey || (ev.repeat && ev.shiftKey)) return;
+      const t = ev.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const dir = ev.code === "ArrowLeft" || ev.code === "KeyJ" ? -1 : ev.code === "ArrowRight" || ev.code === "KeyL" ? 1 : 0;
+      if (!dir) return;
+      ev.preventDefault();
+      if (ev.shiftKey) setYear((y) => Math.min(maxYear, Math.max(minYear, y + dir)));
+      else scroller.current?.scrollBy({ left: dir * scroller.current.clientWidth * 0.8, behavior: "smooth" });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openMonth, minYear, maxYear]);
+
+  const toggleTab = (tab: string) =>
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (next.has(tab)) next.delete(tab);
+      else next.add(tab);
+      return next;
+    });
+
+  return (
+    <div className={s.page}>
+      <SeasonBackdrop season={season} />
+      <header className={s.header}>
+        <div className={s.yearNav}>
+          <button className={s.yearArrow} onClick={() => setYear((y) => y - 1)} disabled={year <= minYear} aria-label="Previous year">
+            <Chevron dir="left" />
+          </button>
+          <h1 className={s.year}>{year}</h1>
+          <button className={s.yearArrow} onClick={() => setYear((y) => y + 1)} disabled={year >= maxYear} aria-label="Next year">
+            <Chevron dir="right" />
+          </button>
+        </div>
+
+        <div className={s.legend} role="group" aria-label="Show or hide tabs">
+          {data.tabs.map((tab) => {
+            const off = hidden.has(tab);
+            return (
+              <button
+                key={tab}
+                className={s.legendChip}
+                data-off={off || undefined}
+                aria-pressed={!off}
+                onClick={() => toggleTab(tab)}
+                style={{ "--c": colorOf(tab) } as React.CSSProperties}
+              >
+                <span className={s.legendSwatch} />
+                {tab}
+                <span className={s.legendCount}>{countsByTab.get(tab) ?? 0}</span>
+              </button>
+            );
+          })}
+          <HeaderActions source={source} canLock={canLock} />
+        </div>
+      </header>
+
+      <div className={s.stripWrap}>
+        <button className={`${s.stripArrow} ${s.stripArrowLeft}`} onClick={() => scrollByCards(-1)} aria-label="Scroll months left">
+          <Chevron dir="left" />
+        </button>
+        <div className={s.strip} ref={scroller}>
+          {months.map((m) => (
+            <MonthMini key={m.month} layout={m} today={today} colorOf={colorOf} onOpen={() => setOpenMonth(m.month)} />
+          ))}
+        </div>
+        <button className={`${s.stripArrow} ${s.stripArrowRight}`} onClick={() => scrollByCards(1)} aria-label="Scroll months right">
+          <Chevron dir="right" />
+        </button>
+      </div>
+
+      <footer className={s.footer}>
+        <UndatedList items={data.undated} colorOf={colorOf} />
+      </footer>
+
+      {openMonth !== null && (
+        <MonthModal
+          key={`${year}-${openMonth}`}
+          layout={months[openMonth - 1]}
+          today={today}
+          colorOf={colorOf}
+          onClose={() => setOpenMonth(null)}
+          onNav={(dir) => {
+            const next = openMonth + dir;
+            if (next >= 1 && next <= 12) setOpenMonth(next);
+          }}
+          title={`${MONTH_NAMES[openMonth - 1]} ${year}`}
+        />
+      )}
+    </div>
+  );
+}
+
+export function Chevron({ dir }: { dir: "left" | "right" }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={dir === "left" ? "M15 18l-6-6 6-6" : "M9 18l6-6-6-6"} />
+    </svg>
+  );
+}

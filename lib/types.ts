@@ -1,0 +1,48 @@
+/** Dates are ISO calendar strings "YYYY-MM-DD" (no time, no timezone). */
+export type ISODate = string;
+
+/**
+ * Source-agnostic shape of the Google Doc: each doc tab is a list of blocks in
+ * document order. The Google Docs API adapter and the mock data both produce this.
+ */
+export type DocBlock =
+  | { type: "paragraph"; text: string }
+  | { type: "table"; rows: string[][] };
+
+export interface DocTab {
+  title: string;
+  blocks: DocBlock[];
+}
+
+export interface Entry {
+  id: string;
+  /** Doc tab title, e.g. "Walking Seasons". */
+  tab: string;
+  title: string;
+  start: ISODate;
+  /** Inclusive. Equal to `start` for single-day entries. */
+  end: ISODate;
+  /** True when the date was coarser than a day (month, season, or year only). */
+  approximate: boolean;
+  /** The date cell exactly as written. */
+  rawDate: string;
+  category?: string;
+  notes?: string;
+  /** Every non-empty column of the row, keyed by the header text as written, in column order. */
+  fields: { label: string; value: string }[];
+}
+
+export interface UndatedEntry {
+  tab: string;
+  title: string;
+  rawDate: string;
+  fields: { label: string; value: string }[];
+}
+
+export interface TimelineData {
+  /** Tab titles in document order (defines color assignment). */
+  tabs: string[];
+  entries: Entry[];
+  /** Rows that had content but no parseable date. */
+  undated: UndatedEntry[];
+}

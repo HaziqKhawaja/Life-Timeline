@@ -1,0 +1,160 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--bg);
+}
+
+.scene,
+.particles {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.scene[data-active],
+.particles[data-active] {
+  opacity: 1;
+}
+
+.art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Dims the scenes to a dusk palette in dark mode; particles sit above it and stay luminous. */
+.night {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#0b1430, #1b1d33 70%, #141412);
+  mix-blend-mode: multiply;
+  opacity: 0;
+}
+@media (prefers-color-scheme: dark) {
+  .night {
+    opacity: 0.8;
+  }
+  .particles[data-active] {
+    opacity: 0.75;
+  }
+}
+
+/* Animations only run for the visible season. */
+.scene:not([data-active]) *,
+.particles:not([data-active]) * {
+  animation-play-state: paused !important;
+}
+
+/* ---------- SVG motion ---------- */
+.rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 80s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cloud {
+  animation: drift 70s ease-in-out infinite alternate;
+}
+.cloudSlow {
+  animation-duration: 110s;
+  animation-delay: -40s;
+}
+@keyframes drift {
+  from {
+    transform: translateX(-120px);
+  }
+  to {
+    transform: translateX(160px);
+  }
+}
+
+/* ---------- Particles ---------- */
+.p {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  animation: fall var(--t) linear var(--d) infinite;
+  will-change: transform;
+}
+.p i {
+  display: block;
+  width: var(--s);
+  height: var(--s);
+  background: var(--c);
+  animation: sway calc(var(--t) / 3) ease-in-out var(--d) infinite alternate;
+}
+
+@keyframes fall {
+  from {
+    transform: translate3d(0, -6vh, 0);
+  }
+  to {
+    transform: translate3d(var(--dx), 106vh, 0);
+  }
+}
+@keyframes sway {
+  from {
+    transform: translateX(-16px) rotate(0deg);
+  }
+  to {
+    transform: translateX(16px) rotate(var(--r));
+  }
+}
+
+.snow i {
+  border-radius: 50%;
+  opacity: 0.9;
+  box-shadow: 0 0 4px rgb(255 255 255 / 0.9);
+}
+.petal i {
+  border-radius: 100% 0 100% 0;
+  opacity: 0.9;
+}
+.leaf i {
+  border-radius: 0 100% 0 100%;
+  height: calc(var(--s) * 0.7);
+  box-shadow: inset 1px -1px 0 rgb(0 0 0 / 0.15);
+}
+
+/* Summer: warm motes drifting upward instead of falling. */
+.mote {
+  animation-name: rise;
+}
+.mote i {
+  border-radius: 50%;
+  box-shadow: 0 0 8px 2px var(--c);
+}
+@keyframes rise {
+  0% {
+    transform: translate3d(0, 100vh, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(var(--dx), 35vh, 0);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .particles {
+    display: none;
+  }
+  .rays,
+  .cloud {
+    animation: none;
+  }
+  .scene {
+    transition-duration: 0.3s;
+  }
+}

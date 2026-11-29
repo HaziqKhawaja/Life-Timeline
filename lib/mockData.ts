@@ -1,0 +1,114 @@
+import type { DocBlock, DocTab } from "./types";
+
+/**
+ * Stand-in for the Google Doc until the Docs API is wired up. Same shape the
+ * API adapter will produce, so mock data goes through the real parser.
+ * The first rows of each table are copied from the real doc; the rest is filler.
+ */
+
+// Deterministic PRNG so server and client renders agree.
+function rng(seed: number) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+}
+
+const MONTHS = ["Jan", "Feb", "March", "April", "May", "June", "July", "Aug", "Sept", "Oct", "Nov", "Dec"];
+const fmt = (y: number, m: number, d: number) => `${MONTHS[m - 1]} ${d} ${y}`;
+
+function yearTable(year: number, header: string[], rows: string[][]): DocBlock[] {
+  return [
+    { type: "paragraph", text: String(year) },
+    { type: "table", rows: [header, ...rows] },
+    { type: "paragraph", text: "" },
+  ];
+}
+
+// ---------- Animes Watched ----------
+const ANIME_HEADER = ["Name", "Date/Season"];
+const anime: DocBlock[] = [
+  ...yearTable(2021, ANIME_HEADER, [
+    ["Naruto", "April 2021 - June 2021 (Spring)"],
+    ["Naruto Shippuden ", "June 2021 - Sept 2021 (Summer)"],
+    ["Death Note", "Oct 2021 - Nov 2021"],
+  ]),
+  ...yearTable(2022, ANIME_HEADER, [
+    ["Hunter x Hunter", "April 2022 - May 2022"],
+    ["One Piece Pre-timeskip", "May 2022 - Sept 2022"],
+    ["One Piece", ""],
+  ]),
+  ...yearTable(2025, ANIME_HEADER, [
+    ["Frieren", "Jan 2025 - Feb 2025"],
+    ["Vinland Saga", "Fall 2025"],
+  ]),
+  ...yearTable(2026, ANIME_HEADER, [
+    ["Mob Psycho 100", "Jan 10 2026 - Feb 21 2026"],
+    ["Jujutsu Kaisen", "March 2026 - April 2026"],
+    ["Steins;Gate", "May 3 2026 - May 30 2026"],
+    ["Cowboy Bebop", "July 2026"],
+    ["Attack on Titan", "Aug 15 2026 - Oct 20 2026"],
+    ["Devil Judge (drama)", "Sept 4 2026 - Nov 2 2026"],
+  ]),
+];
+
+// ---------- Uni ----------
+const UNI_HEADER = ["Name/Location(s)", "People", "Date", "Notes"];
+const uniFiller = (() => {
+  const r = rng(7);
+  const places = ["Jollibee", "Library study session", "D6 Tabletop Cafe", "Mac Hall", "Volleyball drop-in", "Ramen night", "Board games", "Midterm cram"];
+  const people = ["Umesh, Sarim", "Ali, Saksham", "Asad", "Sarim, Hassan", "Leah", "Umesh, Sarim, Asad"];
+  const notes = ["", "", "", "Codenames rematch", "Lost at Catan again", "Great ramen"];
+  const rows: string[][] = [];
+  for (let m = 9; m <= 11; m++) {
+    for (let d = 8; d <= 28; d += 1 + Math.floor(r() * 4)) {
+      rows.push([places[Math.floor(r() * places.length)], people[Math.floor(r() * people.length)], fmt(2026, m, d), notes[Math.floor(r() * notes.length)]]);
+    }
+  }
+  return rows;
+})();
+const uni: DocBlock[] = [
+  ...yearTable(2026, UNI_HEADER, [
+    ["First Day Uni", "Sahib => Leah => Sarim, Hassan", "Sept 1 2026", "Won Mac Hall $10 voucher"],
+    ["Devil Judge Episode", "Ali, Saksham", "Sept 4 2026", ""],
+    ["Devil Judge Episode", "Ali, Saksham", "Sept 5 2026", ""],
+    ["D6 Tabletop Cafe", "Umesh, Sarim, Asad", "Sept 6 2026", "Started the Codenames Saga"],
+    ["Jollibee", "Umesh, Sarim", "Sept 6 2026", ""],
+    ["Fall Reading Week", "", "Oct 12 2026 - Oct 16 2026", ""],
+    ...uniFiller,
+  ]),
+];
+
+// ---------- Walking Seasons ----------
+const WALK_HEADER = ["Route", "People", "Category/Stats", "Media", "Date"];
+function walkingYear(year: number, seed: number, fromMonth: number, toMonth: number): string[][] {
+  const r = rng(seed);
+  const routes = [["Fitpark", "Workout"], ["Stony Trail Left", "Run"], ["Stony Trail Right", "Walk"], ["River loop", "Walk · 6.2 km"], ["Nose Hill", "Hike"]];
+  const people = ["", "", "", "Ammar", "Sarim"];
+  const rows: string[][] = [];
+  for (let m = fromMonth; m <= toMonth; m++) {
+    for (let d = 1 + Math.floor(r() * 3); d <= 28; d += 2 + Math.floor(r() * 4)) {
+      const [route, cat] = routes[Math.floor(r() * routes.length)];
+      rows.push([route, people[Math.floor(r() * people.length)], cat, "", `${MONTHS[m - 1]} ${d}${r() < 0.3 ? "," : ""} ${year}`]);
+    }
+  }
+  return rows;
+}
+const walking: DocBlock[] = [
+  ...yearTable(2018, WALK_HEADER, [
+    ["Fitpark", "", "Workout", "", "July 2 2018"],
+    ["Stony Trail Left", "", "Run", "", "July 14 2018"],
+    ["Stony Trail Left", "", "Run", "", "July 17, 2018"],
+    ["Fitpark", "Ammar", "Workout", "", "July 19 2018"],
+    ["Fitpark", "", "Workout", "", "July 23 2018"],
+    ...walkingYear(2018, 3, 8, 9),
+  ]),
+  ...yearTable(2025, WALK_HEADER, walkingYear(2025, 11, 5, 9)),
+  ...yearTable(2026, WALK_HEADER, walkingYear(2026, 19, 4, 10)),
+];
+
+export const mockTabs: DocTab[] = [
+  { title: "Walking Seasons", blocks: walking },
+  { title: "Uni", blocks: uni },
+  { title: "Animes Watched", blocks: anime },
+];
