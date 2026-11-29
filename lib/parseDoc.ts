@@ -57,6 +57,7 @@ export function parseDocTabs(rawTabs: DocTab[]): TimelineData {
       }
 
       const rows = block.rows.map((r) => r.map(clean));
+      const mediaRows = block.media;
       let i = 0;
       const isBlank = (r: string[]) => r.every((c) => c === "");
       while (i < rows.length && isBlank(rows[i])) i++;
@@ -75,6 +76,7 @@ export function parseDocTabs(rawTabs: DocTab[]): TimelineData {
       const header = rows[i];
       const lower = header.map((h) => h.toLowerCase());
       const data = rows.slice(i + 1);
+      const dataStart = i + 1;
 
       let titleCol = findCol(lower, (h) => /name|title|route|location|show|event/.test(h));
       if (titleCol < 0) titleCol = 0;
@@ -88,7 +90,8 @@ export function parseDocTabs(rawTabs: DocTab[]): TimelineData {
       const notesCol = findCol(lower, (h) => /notes?/.test(h));
 
       data.forEach((cells, rowIndex) => {
-        if (isBlank(cells)) return;
+        const media = (mediaRows?.[dataStart + rowIndex] ?? []).flat();
+        if (isBlank(cells) && !media.length) return;
         let title = cells[titleCol] ?? "";
         if (!title && tab.title === FITNESS_TAB) {
           const dateCols = new Set([dateCol, startCol, endCol]);
@@ -135,6 +138,7 @@ export function parseDocTabs(rawTabs: DocTab[]): TimelineData {
         if (category) entry.category = category;
         const notes = notesCol >= 0 ? cells[notesCol] : "";
         if (notes) entry.notes = notes;
+        if (media.length) entry.media = media;
         entries.push(entry);
       });
     }

@@ -22,3 +22,14 @@ Without these settings the app shows mock data (with a "mock data" badge).
 10. Restart `npm run dev`. If you see a 403 or 404 error, the doc is not shared with the service account email as Viewer, or the doc ID is wrong.
 
 Data is cached for about an hour. See `.env.example` for the other variables (`APP_PASSWORD`, `AUTH_SECRET`, `TIMEZONE`).
+
+## Images
+
+Images in a table row show as thumbnails in the entry's details, and a camera icon marks the day on the calendar.
+
+- **Images pasted into the doc** work with the setup above. Nothing else is needed.
+- **Links to images in Google Drive** (a pasted share link, a hyperlink, or a Drive file chip) need two more steps:
+  1. In the Cloud project, open **APIs & Services > Library**, search for **Google Drive API** and click **Enable**.
+  2. Give the service account access to the files. The easiest way is to put the photos in one Drive folder and share that folder with the `client_email` address as **Viewer**; everything added to it later is covered. Sharing a single file with the service account, or setting it to "Anyone with the link", also works.
+
+  If a Drive image doesn't show up, the server log prints a `Drive file …: HTTP 403/404` line explaining why.

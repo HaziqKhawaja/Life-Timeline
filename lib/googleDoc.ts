@@ -1,18 +1,21 @@
 import { GoogleAuth } from "google-auth-library";
-import type { DocBlock, DocTab } from "./types";
+import { driveFileId, driveIdsInText } from "./mediaRef";
+import type { DocBlock, DocTab, MediaRef } from "./types";
 
 /* Narrow views of the Docs API `documents.get` response (only what we read). */
 interface TextRun {
   content?: string;
+  textStyle?: { link?: { url?: string } };
 }
 interface ParagraphElement {
   textRun?: TextRun;
   person?: { personProperties?: { name?: string; email?: string } };
-  richLink?: { richLinkProperties?: { title?: string } };
+  richLink?: { richLinkProperties?: { title?: string; uri?: string } };
   dateElement?: { dateElementProperties?: { displayText?: string } };
+  inlineObjectElement?: { inlineObjectId?: string };
 }
 interface StructuralElement {
-  paragraph?: { elements?: ParagraphElement[] };
+  paragraph?: { elements?: ParagraphElement[]; positionedObjectIds?: string[] };
   table?: { tableRows?: { tableCells?: { content?: StructuralElement[] }[] }[] };
   sectionBreak?: unknown;
   tableOfContents?: unknown;
@@ -20,16 +23,27 @@ interface StructuralElement {
 interface Body {
   content?: StructuralElement[];
 }
+interface EmbeddedObject {
+  imageProperties?: { contentUri?: string };
+}
+type ObjectMap<K extends string> = Record<string, { [P in K]?: { embeddedObject?: EmbeddedObject } }>;
+interface DocumentTab {
+  body?: Body;
+  inlineObjects?: ObjectMap<"inlineObjectProperties">;
+  positionedObjects?: ObjectMap<"positionedObjectProperties">;
+}
 interface ApiTab {
-  tabProperties?: { title?: string };
-  documentTab?: { body?: Body };
+  tabProperties?: { title?: string; tabId?: string };
+  documentTab?: DocumentTab;
   childTabs?: ApiTab[];
 }
-interface ApiDocument {
+interface ApiDocument extends DocumentTab {
   title?: string;
-  body?: Body;
   tabs?: ApiTab[];
 }
+
+/** Tab ID used for docs without tabs (the legacy single-body shape). */
+export const LEGACY_TAB_ID = "_";
 
 function elementText(el: ParagraphElement): string {
   if (el.textRun) return el.textRun.content ?? "";
@@ -46,60 +60,105 @@ function paragraphText(elements: ParagraphElement[] | undefined): string {
   return (elements ?? []).map(elementText).join("").replace(/\n$/, "");
 }
 
-/** Text of a table cell: paragraphs (and nested table text) joined with "\n", trimmed. */
-function cellText(content: StructuralElement[] | undefined): string {
+/** Images in a paragraph: embedded/positioned images plus Drive links (hyperlinks, chips or plain URLs). */
+function paragraphMedia(p: NonNullable<StructuralElement["paragraph"]>, tabId: string, out: MediaRef[]): void {
+  const objectIds = [
+    ...(p.elements ?? []).flatMap((el) => el.inlineObjectElement?.inlineObjectId ?? []),
+    ...(p.positionedObjectIds ?? []),
+  ];
+  for (const objectId of objectIds) out.push({ kind: "doc", tabId, objectId });
+
+  const driveIds = new Set<string>();
+  for (const el of p.elements ?? []) {
+    const link = el.textRun?.textStyle?.link?.url ?? el.richLink?.richLinkProperties?.uri;
+    const linked = link ? driveFileId(link) : null;
+    if (linked) driveIds.add(linked);
+    if (el.textRun?.content) driveIdsInText(el.textRun.content).forEach((id) => driveIds.add(id));
+  }
+  for (const fileId of driveIds) out.push({ kind: "drive", fileId });
+}
+
+/** Text of a table cell (paragraphs and nested table text joined with "\n", trimmed) and its images. */
+function readCell(content: StructuralElement[] | undefined, tabId: string): { text: string; media: MediaRef[] } {
   const parts: string[] = [];
+  const media: MediaRef[] = [];
   for (const el of content ?? []) {
-    if (el.paragraph) parts.push(paragraphText(el.paragraph.elements));
-    else if (el.table) {
+    if (el.paragraph) {
+      parts.push(paragraphText(el.paragraph.elements));
+      paragraphMedia(el.paragraph, tabId, media);
+    } else if (el.table) {
       for (const row of el.table.tableRows ?? []) {
         for (const cell of row.tableCells ?? []) {
-          const t = cellText(cell.content);
-          if (t) parts.push(t);
+          const inner = readCell(cell.content, tabId);
+          if (inner.text) parts.push(inner.text);
+          media.push(...inner.media);
         }
       }
     }
   }
-  return parts.join("\n").trim();
+  return { text: parts.join("\n").trim(), media };
 }
 
-function bodyToBlocks(body: Body | undefined): DocBlock[] {
+function bodyToBlocks(body: Body | undefined, tabId: string): DocBlock[] {
   const blocks: DocBlock[] = [];
   for (const el of body?.content ?? []) {
     if (el.paragraph) {
       blocks.push({ type: "paragraph", text: paragraphText(el.paragraph.elements) });
     } else if (el.table) {
-      blocks.push({
-        type: "table",
-        rows: (el.table.tableRows ?? []).map((row) =>
-          (row.tableCells ?? []).map((cell) => cellText(cell.content)),
-        ),
-      });
+      const cells = (el.table.tableRows ?? []).map((row) =>
+        (row.tableCells ?? []).map((cell) => readCell(cell.content, tabId)),
+      );
+      const block: DocBlock = { type: "table", rows: cells.map((r) => r.map((c) => c.text)) };
+      if (cells.some((r) => r.some((c) => c.media.length))) block.media = cells.map((r) => r.map((c) => c.media));
+      blocks.push(block);
     }
     // sectionBreak, tableOfContents and unknown elements are skipped.
   }
   return blocks;
 }
 
-function walkTabs(tabs: ApiTab[], out: DocTab[]): void {
+function walkTabs(tabs: ApiTab[], visit: (tab: ApiTab) => void): void {
   for (const tab of tabs) {
-    out.push({
-      title: tab.tabProperties?.title ?? "",
-      blocks: bodyToBlocks(tab.documentTab?.body),
-    });
-    walkTabs(tab.childTabs ?? [], out);
+    visit(tab);
+    walkTabs(tab.childTabs ?? [], visit);
   }
 }
 
+const asDoc = (doc: unknown) => (doc && typeof doc === "object" ? doc : {}) as ApiDocument;
+
 /** Convert a `documents.get?includeTabsContent=true` response into DocTab[]. */
 export function docJsonToTabs(doc: unknown): DocTab[] {
-  const d = (doc && typeof doc === "object" ? doc : {}) as ApiDocument;
+  const d = asDoc(doc);
   if (Array.isArray(d.tabs)) {
     const out: DocTab[] = [];
-    walkTabs(d.tabs, out);
+    walkTabs(d.tabs, (tab) =>
+      out.push({
+        title: tab.tabProperties?.title ?? "",
+        blocks: bodyToBlocks(tab.documentTab?.body, tab.tabProperties?.tabId ?? ""),
+      }),
+    );
     return out;
   }
-  return [{ title: d.title ?? "", blocks: bodyToBlocks(d.body) }];
+  return [{ title: d.title ?? "", blocks: bodyToBlocks(d.body, LEGACY_TAB_ID) }];
+}
+
+/** Short-lived download URLs of every embedded image, keyed by `${tabId}/${objectId}`. */
+export function docImageUris(doc: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  const add = (tabId: string, t: DocumentTab | undefined) => {
+    for (const [id, o] of Object.entries(t?.inlineObjects ?? {})) {
+      const uri = o.inlineObjectProperties?.embeddedObject?.imageProperties?.contentUri;
+      if (uri) out[`${tabId}/${id}`] = uri;
+    }
+    for (const [id, o] of Object.entries(t?.positionedObjects ?? {})) {
+      const uri = o.positionedObjectProperties?.embeddedObject?.imageProperties?.contentUri;
+      if (uri) out[`${tabId}/${id}`] = uri;
+    }
+  };
+  const d = asDoc(doc);
+  if (Array.isArray(d.tabs)) walkTabs(d.tabs, (tab) => add(tab.tabProperties?.tabId ?? "", tab.documentTab));
+  else add(LEGACY_TAB_ID, d);
+  return out;
 }
 
 /** Accepts a bare doc ID or a full docs.google.com URL. */
@@ -117,7 +176,7 @@ export function googleConfigured(): boolean {
   );
 }
 
-export async function fetchDocTabs(): Promise<DocTab[]> {
+function credentials() {
   const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
   const rawKey = process.env.GOOGLE_PRIVATE_KEY;
   const rawDoc = process.env.GOOGLE_DOC_ID;
@@ -126,26 +185,36 @@ export async function fetchDocTabs(): Promise<DocTab[]> {
       "Google Docs is not configured: set GOOGLE_SERVICE_ACCOUNT_EMAIL, GOOGLE_PRIVATE_KEY and GOOGLE_DOC_ID.",
     );
   }
-  const docId = extractDocId(rawDoc);
+  return { email, rawKey, docId: extractDocId(rawDoc) };
+}
 
+/** Authenticated request as the service account (read-only Docs + Drive). Never leaks the key. */
+async function googleRequest<T>(url: string, opts: { responseType?: "arraybuffer" } = {}) {
+  const { email, rawKey } = credentials();
   const auth = new GoogleAuth({
     credentials: { client_email: email, private_key: rawKey.replace(/\\n/g, "\n") },
-    scopes: ["https://www.googleapis.com/auth/documents.readonly"],
+    scopes: [
+      "https://www.googleapis.com/auth/documents.readonly",
+      "https://www.googleapis.com/auth/drive.readonly",
+    ],
   });
-  const client = await auth.getClient();
-  const url = `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}?includeTabsContent=true`;
-
-  let res: Awaited<ReturnType<typeof client.request<unknown>>>;
   try {
-    res = await client.request<unknown>({ url, validateStatus: () => true });
+    const client = await auth.getClient();
+    return await client.request<T>({ url, validateStatus: () => true, ...opts });
   } catch (err) {
     // Auth failures (bad key etc.): surface the message, never the credentials.
     const msg = err instanceof Error ? err.message : String(err);
     throw new Error(
-      `Google Docs authentication/request failed: ${msg.replace(rawKey, "[redacted]")}. Check GOOGLE_SERVICE_ACCOUNT_EMAIL and GOOGLE_PRIVATE_KEY.`,
+      `Google authentication/request failed: ${msg.replace(rawKey, "[redacted]")}. Check GOOGLE_SERVICE_ACCOUNT_EMAIL and GOOGLE_PRIVATE_KEY.`,
     );
   }
+}
 
+/** The raw `documents.get` response for the configured doc, with every tab's content. */
+export async function fetchDocJson(): Promise<unknown> {
+  const { email, docId } = credentials();
+  const url = `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}?includeTabsContent=true`;
+  const res = await googleRequest<unknown>(url);
   if (res.status < 200 || res.status >= 300) {
     const hint =
       res.status === 403 || res.status === 404
@@ -153,5 +222,30 @@ export async function fetchDocTabs(): Promise<DocTab[]> {
         : "";
     throw new Error(`Google Docs API returned ${res.status} for doc ${docId}.${hint}`);
   }
-  return docJsonToTabs(res.data);
+  return res.data;
+}
+
+export async function fetchDocTabs(): Promise<DocTab[]> {
+  return docJsonToTabs(await fetchDocJson());
+}
+
+/**
+ * Download a Drive file as the service account. The file must be shared with
+ * the service account (or be viewable by anyone with the link), and the Drive
+ * API must be enabled. Returns null when it is missing, not shared, or not an image.
+ */
+export async function fetchDriveImage(fileId: string): Promise<{ bytes: ArrayBuffer; type: string } | null> {
+  const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
+  const res = await googleRequest<ArrayBuffer>(url, { responseType: "arraybuffer" });
+  const type = res.headers.get("content-type") ?? "";
+  if (res.status !== 200) {
+    const hint =
+      res.status === 403 || res.status === 404
+        ? ` Enable the Google Drive API and share the file with ${credentials().email} (or "anyone with the link").`
+        : "";
+    console.warn(`Drive file ${fileId}: HTTP ${res.status}.${hint}`);
+    return null;
+  }
+  if (!type.startsWith("image/")) return null;
+  return { bytes: res.data, type };
 }

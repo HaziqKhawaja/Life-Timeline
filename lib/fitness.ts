@@ -1,4 +1,4 @@
-import type { Entry, ISODate } from "./types";
+import type { Entry } from "./types";
 
 /** Chip label of the fitness tab. */
 export const FITNESS_TAB = "Fitness";
@@ -62,16 +62,6 @@ export function dayFitness(entries: Entry[] | undefined): DayFitness {
     if (mentionsBike(text)) out.bike = true;
     if (mentionsRun(text)) out.run = true;
     out.steps += parseSteps(text)?.count ?? 0;
-  }
-  return out;
-}
-
-/** Per-day fitness summary for a set of single-day entries keyed by date. */
-export function fitnessByDay(singles: Map<ISODate, Entry[]>): Map<ISODate, DayFitness> {
-  const out = new Map<ISODate, DayFitness>();
-  for (const [day, entries] of singles) {
-    const f = dayFitness(entries);
-    if (f.bike || f.run || f.steps) out.set(day, f);
   }
   return out;
 }

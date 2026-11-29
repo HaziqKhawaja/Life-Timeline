@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { docJsonToTabs, extractDocId } from "../googleDoc";
+import { docImageUris, docJsonToTabs, extractDocId } from "../googleDoc";
+import { driveFileId, mediaUrl } from "../mediaRef";
 import { parseDocTabs } from "../parseDoc";
 
 const para = (...runs: object[]) => ({ paragraph: { elements: runs } });
@@ -178,5 +179,79 @@ describe("extractDocId", () => {
   it("extracts from URLs", () => {
     expect(extractDocId("https://docs.google.com/document/d/1AbC_d-9/edit?tab=t.0")).toBe("1AbC_d-9");
     expect(extractDocId("https://docs.google.com/document/u/0/d/1AbC_d-9/edit")).toBe("1AbC_d-9");
+  });
+});
+
+describe("images", () => {
+  const ID = "1aBcDeFgHiJkLmNoPqRsTuVwXyZ";
+  const image = (inlineObjectId: string) => ({ inlineObjectElement: { inlineObjectId } });
+  const link = (content: string, url: string) => ({ textRun: { content, textStyle: { link: { url } } } });
+  const chip = (uri: string) => ({ richLink: { richLinkProperties: { title: "IMG_0001.jpg", uri } } });
+
+  const doc = {
+    tabs: [
+      {
+        tabProperties: { tabId: "t.1", title: "Walking Seasons" },
+        documentTab: {
+          inlineObjects: {
+            "kix.a": { inlineObjectProperties: { embeddedObject: { imageProperties: { contentUri: "https://lh7.example/a" } } } },
+          },
+          positionedObjects: {
+            "kix.p": { positionedObjectProperties: { embeddedObject: { imageProperties: { contentUri: "https://lh7.example/p" } } } },
+          },
+          body: {
+            content: [
+              table(
+                row(cell(para(text("Route\n"))), cell(para(text("Media\n"))), cell(para(text("Date\n")))),
+                row(cell(para(text("Fitpark\n"))), cell(para(image("kix.a"), text("\n"))), cell(para(text("July 2 2018\n")))),
+                row(cell(para(text("Nose Hill\n"))), cell(para(link("photo", `https://drive.google.com/file/d/${ID}/view?usp=sharing`))), cell(para(text("July 3 2018\n")))),
+                row(cell(para(text("Bow\n"))), cell(para(chip(`https://drive.google.com/open?id=${ID}`))), cell(para(text("July 4 2018\n")))),
+                row(cell(para(text("Loop\n"))), cell({ paragraph: { elements: [text("\n")], positionedObjectIds: ["kix.p"] } }), cell(para(text("July 5 2018\n")))),
+                row(cell(para(text("Plain\n"))), cell(para(text("https://example.com/x.jpg\n"))), cell(para(text("July 6 2018\n")))),
+              ),
+            ],
+          },
+        },
+      },
+    ],
+  };
+
+  it("collects embedded images and Drive links per cell", () => {
+    const block = docJsonToTabs(doc)[0].blocks[0];
+    expect(block.type === "table" && block.media?.map((r) => r[1])).toEqual([
+      [],
+      [{ kind: "doc", tabId: "t.1", objectId: "kix.a" }],
+      [{ kind: "drive", fileId: ID }],
+      [{ kind: "drive", fileId: ID }],
+      [{ kind: "doc", tabId: "t.1", objectId: "kix.p" }],
+      [],
+    ]);
+  });
+
+  it("omits media on tables without images", () => {
+    expect(docJsonToTabs(fixture)[0].blocks.some((b) => b.type === "table" && b.media)).toBe(false);
+  });
+
+  it("attaches row images to entries", () => {
+    const entries = parseDocTabs(docJsonToTabs(doc)).entries;
+    expect(entries.map((e) => [e.title, e.media?.length ?? 0])).toEqual([
+      ["Fitpark", 1],
+      ["Nose Hill", 1],
+      ["Bow", 1],
+      ["Loop", 1],
+      ["Plain", 0],
+    ]);
+    expect(mediaUrl(entries[0].media![0])).toBe("/media/doc/t.1/kix.a");
+  });
+
+  it("maps image object IDs to download URLs", () => {
+    expect(docImageUris(doc)).toEqual({ "t.1/kix.a": "https://lh7.example/a", "t.1/kix.p": "https://lh7.example/p" });
+  });
+
+  it("recognises Drive share links", () => {
+    expect(driveFileId(`https://drive.google.com/file/d/${ID}/view?usp=drive_link`)).toBe(ID);
+    expect(driveFileId(`https://drive.google.com/uc?export=view&id=${ID}`)).toBe(ID);
+    expect(driveFileId(`https://docs.google.com/document/d/${ID}/edit`)).toBeNull();
+    expect(driveFileId("https://example.com/photo.jpg")).toBeNull();
   });
 });

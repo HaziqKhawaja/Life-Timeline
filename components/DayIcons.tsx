@@ -1,4 +1,4 @@
-import type { DayFitness } from "@/lib/fitness";
+import type { DayMarkers } from "@/lib/dayMarkers";
 import s from "./timeline.module.css";
 
 const svgProps = {
@@ -30,14 +30,24 @@ export function RunIcon() {
   );
 }
 
-/** Bike / run badges for the top-right corner of a calendar day. */
-export function DayBadges({ fitness }: { fitness: DayFitness | undefined }) {
-  if (!fitness || (!fitness.bike && !fitness.run)) return null;
-  const label = [fitness.bike && "Bike ride", fitness.run && "Run"].filter(Boolean).join(", ");
+export function PhotoIcon() {
+  return (
+    <svg {...svgProps}>
+      <path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z" />
+      <circle cx="12" cy="13" r="3.25" />
+    </svg>
+  );
+}
+
+/** Bike / run / photo badges for the top-right corner of a calendar day. */
+export function DayBadges({ markers }: { markers: DayMarkers | undefined }) {
+  if (!markers || (!markers.bike && !markers.run && !markers.photo)) return null;
+  const label = [markers.bike && "Bike ride", markers.run && "Run", markers.photo && "Photos"].filter(Boolean).join(", ");
   return (
     <span className={s.dayBadges} title={label}>
-      {fitness.bike && <BikeIcon />}
-      {fitness.run && <RunIcon />}
+      {markers.bike && <BikeIcon />}
+      {markers.run && <RunIcon />}
+      {markers.photo && <PhotoIcon />}
     </span>
   );
 }

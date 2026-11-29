@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatDate, formatRange, WEEKDAYS, type MonthLayout } from "@/lib/calendarLayout";
-import { fitnessByDay, HIGH_STEPS } from "@/lib/fitness";
-import type { Entry, ISODate } from "@/lib/types";
-import { DayBadges } from "./FitnessIcons";
+import { dayMarkers } from "@/lib/dayMarkers";
+import { mediaUrl } from "@/lib/mediaRef";
+import type { Entry, ISODate, MediaRef } from "@/lib/types";
+import { DayBadges } from "./DayIcons";
 import { Chevron } from "./Timeline";
 import s from "./timeline.module.css";
 
@@ -23,11 +24,18 @@ const MAX_CHIPS = 3;
 
 export default function MonthModal({ layout, title, today, colorOf, onClose, onNav }: Props) {
   const [sel, setSel] = useState<Selection>(null);
+  const [viewer, setViewer] = useState<{ media: MediaRef[]; index: number } | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
-  const fitness = fitnessByDay(layout.singles);
+  const markers = dayMarkers(layout);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (viewer) {
+        const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+        if (e.key === "Escape") setViewer(null);
+        else if (step) setViewer({ ...viewer, index: (viewer.index + step + viewer.media.length) % viewer.media.length });
+        return;
+      }
       if (e.key === "Escape") {
         if (sel) setSel(null);
         else onClose();
@@ -36,7 +44,7 @@ export default function MonthModal({ layout, title, today, colorOf, onClose, onN
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sel, onClose, onNav]);
+  }, [sel, viewer, onClose, onNav]);
 
   useEffect(() => {
     dialog.current?.focus();
@@ -89,11 +97,11 @@ export default function MonthModal({ layout, title, today, colorOf, onClose, onN
                       className={s.bigDay}
                       data-empty={!day || undefined}
                       data-today={day === today || undefined}
-                      data-high-steps={(day && (fitness.get(day)?.steps ?? 0) > HIGH_STEPS) || undefined}
+                      data-high-steps={(day && markers.get(day)?.highSteps) || undefined}
                     >
                       {day && (
                         <>
-                          <DayBadges fitness={fitness.get(day)} />
+                          <DayBadges markers={markers.get(day)} />
                           <button className={s.bigNum} onClick={() => setSel({ kind: "day", day })} aria-label={`Show all entries on ${formatDate(day)}`}>
                             {Number(day.slice(8))}
                           </button>
@@ -147,7 +155,7 @@ export default function MonthModal({ layout, title, today, colorOf, onClose, onN
                 </svg>
               </button>
               {sel.kind === "entry" ? (
-                <EntryDetails entry={sel.entry} color={colorOf(sel.entry.tab)} />
+                <EntryDetails entry={sel.entry} color={colorOf(sel.entry.tab)} onOpenImage={(index) => setViewer({ media: sel.entry.media!, index })} />
               ) : (
                 <>
                   <h3 className={s.panelTitle}>{formatDate(sel.day)}</h3>
@@ -165,6 +173,7 @@ export default function MonthModal({ layout, title, today, colorOf, onClose, onN
           )}
         </div>
       </div>
+      {viewer && <ImageViewer viewer={viewer} onIndex={(index) => setViewer({ ...viewer, index })} onClose={() => setViewer(null)} />}
     </div>
   );
 }
@@ -178,7 +187,7 @@ function EntryChip({ entry, color, active, onClick }: { entry: Entry; color: str
   );
 }
 
-function EntryDetails({ entry, color }: { entry: Entry; color: string }) {
+function EntryDetails({ entry, color, onOpenImage }: { entry: Entry; color: string; onOpenImage: (index: number) => void }) {
   return (
     <>
       <span className={s.panelTab} style={{ "--c": color } as React.CSSProperties}>
@@ -190,6 +199,13 @@ function EntryDetails({ entry, color }: { entry: Entry; color: string }) {
         {formatRange(entry)}
         {entry.approximate && <span className={s.muted}> (approximate, written as “{entry.rawDate}”)</span>}
       </p>
+      {entry.media && entry.media.length > 0 && (
+        <div className={s.thumbs}>
+          {entry.media.map((m, i) => (
+            <Thumb key={mediaUrl(m)} src={mediaUrl(m)} index={i} total={entry.media!.length} onClick={() => onOpenImage(i)} />
+          ))}
+        </div>
+      )}
       <dl className={s.fields}>
         {entry.fields.map((f, i) => (
           <div key={i}>
@@ -199,5 +215,54 @@ function EntryDetails({ entry, color }: { entry: Entry; color: string }) {
         ))}
       </dl>
     </>
+  );
+}
+
+/** A thumbnail that hides itself if the image can't be loaded (not shared, not an image, etc.). */
+function Thumb({ src, index, total, onClick }: { src: string; index: number; total: number; onClick: () => void }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <button className={s.thumb} onClick={onClick} aria-label={`View image ${index + 1} of ${total}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- served by our own auth-gated route */}
+      <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} />
+    </button>
+  );
+}
+
+function ImageViewer({
+  viewer,
+  onIndex,
+  onClose,
+}: {
+  viewer: { media: MediaRef[]; index: number };
+  onIndex: (index: number) => void;
+  onClose: () => void;
+}) {
+  const { media, index } = viewer;
+  const n = media.length;
+  return (
+    <div className={s.viewer} role="dialog" aria-label={`Image ${index + 1} of ${n}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- served by our own auth-gated route */}
+      <img src={mediaUrl(media[index])} alt="" />
+      <button className={`${s.iconBtn} ${s.viewerClose}`} onClick={onClose} aria-label="Close image">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden>
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+      {n > 1 && (
+        <>
+          <button className={`${s.iconBtn} ${s.viewerPrev}`} onClick={() => onIndex((index - 1 + n) % n)} aria-label="Previous image">
+            <Chevron dir="left" />
+          </button>
+          <button className={`${s.iconBtn} ${s.viewerNext}`} onClick={() => onIndex((index + 1) % n)} aria-label="Next image">
+            <Chevron dir="right" />
+          </button>
+          <span className={s.viewerCount}>
+            {index + 1} / {n}
+          </span>
+        </>
+      )}
+    </div>
   );
 }

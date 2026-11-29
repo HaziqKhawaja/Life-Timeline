@@ -7,7 +7,18 @@ export type ISODate = string;
  */
 export type DocBlock =
   | { type: "paragraph"; text: string }
-  | { type: "table"; rows: string[][] };
+  | {
+      type: "table";
+      rows: string[][];
+      /** Images found in each cell, parallel to `rows` (row → cell → images). Omitted when there are none. */
+      media?: MediaRef[][][];
+    };
+
+/** An image attached to a row: embedded in the doc, linked from Drive, or a mock placeholder. */
+export type MediaRef =
+  | { kind: "doc"; tabId: string; objectId: string }
+  | { kind: "drive"; fileId: string }
+  | { kind: "mock"; seed: string };
 
 export interface DocTab {
   title: string;
@@ -30,6 +41,8 @@ export interface Entry {
   notes?: string;
   /** Every non-empty column of the row, keyed by the header text as written, in column order. */
   fields: { label: string; value: string }[];
+  /** Images anywhere in the row. */
+  media?: MediaRef[];
 }
 
 export interface UndatedEntry {

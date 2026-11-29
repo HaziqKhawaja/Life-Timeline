@@ -1,0 +1,30 @@
+import type { MediaRef } from "./types";
+
+/** Same-origin URL that serves the image (see app/media/[...ref]/route.ts). */
+export function mediaUrl(ref: MediaRef): string {
+  const enc = encodeURIComponent;
+  switch (ref.kind) {
+    case "doc":
+      return `/media/doc/${enc(ref.tabId)}/${enc(ref.objectId)}`;
+    case "drive":
+      return `/media/drive/${enc(ref.fileId)}`;
+    case "mock":
+      return `/media/mock/${enc(ref.seed)}`;
+  }
+}
+
+/** Drive file ID from a Drive/Docs share link, or null for any other URL. */
+export function driveFileId(url: string): string | null {
+  const m =
+    url.match(/(?:drive|docs)\.google\.com\/(?:a\/[^/]+\/)?file\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{10,})/) ??
+    url.match(/(?:drive|docs)\.google\.com\/(?:open|uc|thumbnail)\?(?:[^#]*&)?id=([A-Za-z0-9_-]{10,})/) ??
+    url.match(/drive\.usercontent\.google\.com\/(?:download|u\/\d+\/uc)\?(?:[^#]*&)?id=([A-Za-z0-9_-]{10,})/);
+  return m ? m[1] : null;
+}
+
+const URL_IN_TEXT = /https?:\/\/[^\s<>"')\]]+/g;
+
+/** Drive file IDs of every Drive link written as plain text. */
+export function driveIdsInText(text: string): string[] {
+  return (text.match(URL_IN_TEXT) ?? []).flatMap((u) => driveFileId(u) ?? []);
+}

@@ -1,4 +1,4 @@
-import type { DocBlock, DocTab } from "./types";
+import type { DocBlock, DocTab, MediaRef } from "./types";
 
 /**
  * Stand-in for the Google Doc until the Docs API is wired up. Same shape the
@@ -94,7 +94,19 @@ function walkingYear(year: number, seed: number, fromMonth: number, toMonth: num
   }
   return rows;
 }
-const walking: DocBlock[] = [
+/** Attach a placeholder photo to the Media cell of roughly `share` of each table's rows. */
+function withMockPhotos(blocks: DocBlock[], seed: number, mediaCol: number, share: number): DocBlock[] {
+  const r = rng(seed);
+  return blocks.map((b, bi) => {
+    if (b.type !== "table") return b;
+    const media: MediaRef[][][] = b.rows.map((row, ri) =>
+      row.map((_, ci) => (ri > 0 && ci === mediaCol && r() < share ? [{ kind: "mock", seed: `${seed}-${bi}-${ri}` }] : [])),
+    );
+    return { ...b, media };
+  });
+}
+
+const walking: DocBlock[] = withMockPhotos([
   ...yearTable(2018, WALK_HEADER, [
     ["Fitpark", "", "Workout", "", "July 2 2018"],
     ["Stony Trail Left", "", "Run", "", "July 14 2018"],
@@ -105,7 +117,7 @@ const walking: DocBlock[] = [
   ]),
   ...yearTable(2025, WALK_HEADER, walkingYear(2025, 11, 5, 9)),
   ...yearTable(2026, WALK_HEADER, walkingYear(2026, 19, 4, 10)),
-];
+], 5, 3, 0.15);
 
 export const mockTabs: DocTab[] = [
   { title: "Walking Seasons", blocks: walking },
