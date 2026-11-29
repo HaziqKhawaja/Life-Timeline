@@ -831,6 +831,34 @@
 .thumb:hover img {
   transform: scale(1.04);
 }
+.thumbFailed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+  border-style: dashed;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  cursor: help;
+}
+.viewerFailed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 340px;
+  color: rgb(255 255 255 / 0.85);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+.viewerFailed p {
+  margin: 0;
+}
 
 .viewer {
   position: fixed;

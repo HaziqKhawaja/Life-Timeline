@@ -253,23 +253,51 @@ export async function fetchDocTabs(): Promise<DocTab[]> {
   return docJsonToTabs(await fetchDocJson());
 }
 
+/** Longest side, in pixels, of the Drive images we serve (big enough for the full-screen viewer). */
+const DRIVE_IMAGE_SIZE = 1600;
+/** Vercel functions can't send a response over 4.5 MB; stay under it with some margin. */
+const MAX_RESPONSE_BYTES = 4_000_000;
+
 /**
- * Download a Drive file as the service account. The file must be shared with
- * the service account (or be viewable by anyone with the link), and the Drive
- * API must be enabled. Returns null when it is missing, not shared, or not an image.
+ * A Drive image, resized by Google to DRIVE_IMAGE_SIZE (as JPEG, so HEIC works too),
+ * fetched as the service account. Falls back to the original file when Drive has no
+ * thumbnail yet, if the original fits in a response. The file must be shared with the
+ * service account (or be viewable by anyone with the link), and the Drive API must
+ * be enabled. Returns null when it is missing, not shared, not an image, or too big.
  */
 export async function fetchDriveImage(fileId: string): Promise<{ bytes: ArrayBuffer; type: string } | null> {
-  const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
-  const res = await googleRequest<ArrayBuffer>(url, { responseType: "arraybuffer" });
-  const type = res.headers.get("content-type") ?? "";
-  if (res.status !== 200) {
+  const base = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`;
+  const meta = await googleRequest<{ mimeType?: string; size?: string; thumbnailLink?: string }>(
+    `${base}?fields=mimeType,size,thumbnailLink&supportsAllDrives=true`,
+  );
+  if (meta.status !== 200) {
     const hint =
-      res.status === 403 || res.status === 404
+      meta.status === 403 || meta.status === 404
         ? ` Enable the Google Drive API and share the file with ${credentials().email} (or "anyone with the link").`
         : "";
-    console.warn(`Drive file ${fileId}: HTTP ${res.status}.${hint}`);
+    console.warn(`Drive file ${fileId}: HTTP ${meta.status}.${hint}`);
     return null;
   }
-  if (!type.startsWith("image/")) return null;
+  const { mimeType = "", size, thumbnailLink } = meta.data;
+  if (!mimeType.startsWith("image/")) return null;
+
+  if (thumbnailLink) {
+    // A signed, short-lived URL. Fetch it without the service account's auth header
+    // (requests to it with that header hang).
+    const res = await fetch(thumbnailLink.replace(/=s\d+$/, `=s${DRIVE_IMAGE_SIZE}`), {
+      signal: AbortSignal.timeout(15_000),
+    }).catch(() => null);
+    const type = res?.headers.get("content-type") ?? "";
+    if (res?.ok && type.startsWith("image/")) return { bytes: await res.arrayBuffer(), type };
+    console.warn(`Drive file ${fileId}: resized image unavailable (HTTP ${res?.status ?? "error"}), trying the original.`);
+  }
+
+  if (Number(size) > MAX_RESPONSE_BYTES) {
+    console.warn(`Drive file ${fileId}: original is ${(Number(size) / 1e6).toFixed(1)} MB, too big to serve.`);
+    return null;
+  }
+  const res = await googleRequest<ArrayBuffer>(`${base}?alt=media&supportsAllDrives=true`, { responseType: "arraybuffer" });
+  const type = res.headers.get("content-type") ?? "";
+  if (res.status !== 200 || !type.startsWith("image/")) return null;
   return { bytes: res.data, type };
 }

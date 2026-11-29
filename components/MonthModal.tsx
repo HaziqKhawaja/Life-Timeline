@@ -218,15 +218,50 @@ function EntryDetails({ entry, color, onOpenImage }: { entry: Entry; color: stri
   );
 }
 
-/** A thumbnail that hides itself if the image can't be loaded (not shared, not an image, etc.). */
+const LOAD_HINT = "Couldn't load this image. If it's on Google Drive, check it's shared with the app's service account.";
+
+/** A thumbnail that turns into a "couldn't load" tile if the image fails (not shared, not an image, etc.). */
 function Thumb({ src, index, total, onClick }: { src: string; index: number; total: number; onClick: () => void }) {
   const [failed, setFailed] = useState(false);
-  if (failed) return null;
+  if (failed) {
+    return (
+      <div className={`${s.thumb} ${s.thumbFailed}`} role="img" aria-label={`Image ${index + 1} of ${total}: ${LOAD_HINT}`} title={LOAD_HINT}>
+        <BrokenImageIcon />
+        <span>Couldn’t load</span>
+      </div>
+    );
+  }
   return (
     <button className={s.thumb} onClick={onClick} aria-label={`View image ${index + 1} of ${total}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- served by our own auth-gated route */}
       <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} />
     </button>
+  );
+}
+
+/** The viewer's image, or a "couldn't load" message in its place. Keyed by src so each image starts fresh. */
+function ViewerImage({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <div className={s.viewerFailed} role="img" aria-label={LOAD_HINT}>
+        <BrokenImageIcon size={40} />
+        <p>{LOAD_HINT}</p>
+      </div>
+    );
+  }
+  // eslint-disable-next-line @next/next/no-img-element -- served by our own auth-gated route
+  return <img src={src} alt="" onError={() => setFailed(true)} />;
+}
+
+function BrokenImageIcon({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M21 13V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8" />
+      <path d="M3 17v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2" />
+      <path d="M3 13l4-4 4 4 2-2 3 3" />
+      <path d="M3 3l18 18" />
+    </svg>
   );
 }
 
@@ -243,8 +278,7 @@ function ImageViewer({
   const n = media.length;
   return (
     <div className={s.viewer} role="dialog" aria-label={`Image ${index + 1} of ${n}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- served by our own auth-gated route */}
-      <img src={mediaUrl(media[index])} alt="" />
+      <ViewerImage key={mediaUrl(media[index])} src={mediaUrl(media[index])} />
       <button className={`${s.iconBtn} ${s.viewerClose}`} onClick={onClose} aria-label="Close image">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden>
           <path d="M6 6l12 12M18 6L6 18" />
