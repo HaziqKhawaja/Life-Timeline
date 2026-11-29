@@ -1,5 +1,5 @@
 import { GoogleAuth } from "google-auth-library";
-import { driveFileId, driveIdsInText } from "./mediaRef";
+import { driveFileId, driveIdsInText, isNonImageFilename, stripDriveUrls, stripImageFilenames } from "./mediaRef";
 import type { DocBlock, DocTab, MediaRef } from "./types";
 
 /* Narrow views of the Docs API `documents.get` response (only what we read). */
@@ -60,22 +60,45 @@ function paragraphText(elements: ParagraphElement[] | undefined): string {
   return (elements ?? []).map(elementText).join("").replace(/\n$/, "");
 }
 
-/** Images in a paragraph: embedded/positioned images plus Drive links (hyperlinks, chips or plain URLs). */
-function paragraphMedia(p: NonNullable<StructuralElement["paragraph"]>, tabId: string, out: MediaRef[]): void {
-  const objectIds = [
+/** Drive file ID when this element is a link to a Drive image (hyperlink or file chip), else null. */
+function driveImageLink(el: ParagraphElement): string | null {
+  if (el.richLink) {
+    const { uri, title } = el.richLink.richLinkProperties ?? {};
+    return uri && !isNonImageFilename(title ?? "") ? driveFileId(uri) : null;
+  }
+  const url = el.textRun?.textStyle?.link?.url;
+  return url ? driveFileId(url) : null;
+}
+
+/**
+ * Text and images of a paragraph inside a table cell. Images are embedded or
+ * positioned images plus Drive links (hyperlinks, file chips or plain URLs);
+ * their link text, chip titles and image filenames are left out of the text.
+ */
+function readParagraph(p: NonNullable<StructuralElement["paragraph"]>, tabId: string): { text: string; media: MediaRef[] } {
+  const media: MediaRef[] = [
     ...(p.elements ?? []).flatMap((el) => el.inlineObjectElement?.inlineObjectId ?? []),
     ...(p.positionedObjectIds ?? []),
-  ];
-  for (const objectId of objectIds) out.push({ kind: "doc", tabId, objectId });
+  ].map((objectId) => ({ kind: "doc", tabId, objectId }));
 
   const driveIds = new Set<string>();
+  let text = "";
   for (const el of p.elements ?? []) {
-    const link = el.textRun?.textStyle?.link?.url ?? el.richLink?.richLinkProperties?.uri;
-    const linked = link ? driveFileId(link) : null;
-    if (linked) driveIds.add(linked);
-    if (el.textRun?.content) driveIdsInText(el.textRun.content).forEach((id) => driveIds.add(id));
+    const linked = driveImageLink(el);
+    if (linked) {
+      driveIds.add(linked);
+      continue;
+    }
+    const t = elementText(el);
+    if (el.textRun) driveIdsInText(t).forEach((id) => driveIds.add(id));
+    text += t;
   }
-  for (const fileId of driveIds) out.push({ kind: "drive", fileId });
+  for (const fileId of driveIds) media.push({ kind: "drive", fileId });
+
+  text = stripImageFilenames(stripDriveUrls(text.replace(/\n$/, "")))
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+  return { text, media };
 }
 
 /** Text of a table cell (paragraphs and nested table text joined with "\n", trimmed) and its images. */
@@ -84,8 +107,9 @@ function readCell(content: StructuralElement[] | undefined, tabId: string): { te
   const media: MediaRef[] = [];
   for (const el of content ?? []) {
     if (el.paragraph) {
-      parts.push(paragraphText(el.paragraph.elements));
-      paragraphMedia(el.paragraph, tabId, media);
+      const para = readParagraph(el.paragraph, tabId);
+      parts.push(para.text);
+      media.push(...para.media);
     } else if (el.table) {
       for (const row of el.table.tableRows ?? []) {
         for (const cell of row.tableCells ?? []) {

@@ -248,6 +248,33 @@ describe("images", () => {
     expect(docImageUris(doc)).toEqual({ "t.1/kix.a": "https://lh7.example/a", "t.1/kix.p": "https://lh7.example/p" });
   });
 
+  it("keeps image link text and filenames out of the cell text", () => {
+    const d = {
+      tabs: [
+        {
+          tabProperties: { tabId: "t.1", title: "T" },
+          documentTab: {
+            body: {
+              content: [
+                table(
+                  row(
+                    cell(para(chip(`https://drive.google.com/file/d/${ID}/view?usp=drive_link`), chip(`https://drive.google.com/file/d/${ID}x/view`))),
+                    cell(para(text("Great view "), link("photo", `https://drive.google.com/file/d/${ID}/view`), text(" IMG_1234.HEIC\n"))),
+                    cell(para(text(`see https://drive.google.com/file/d/${ID}/view and https://example.com\n`))),
+                    cell(para({ richLink: { richLinkProperties: { title: "Route.pdf", uri: `https://drive.google.com/file/d/${ID}/view` } } })),
+                  ),
+                ),
+              ],
+            },
+          },
+        },
+      ],
+    };
+    const block = docJsonToTabs(d)[0].blocks[0];
+    expect(block.type === "table" && block.rows[0]).toEqual(["", "Great view", "see and https://example.com", "Route.pdf"]);
+    expect(block.type === "table" && block.media?.[0].map((c) => c.length)).toEqual([2, 1, 1, 0]);
+  });
+
   it("recognises Drive share links", () => {
     expect(driveFileId(`https://drive.google.com/file/d/${ID}/view?usp=drive_link`)).toBe(ID);
     expect(driveFileId(`https://drive.google.com/uc?export=view&id=${ID}`)).toBe(ID);

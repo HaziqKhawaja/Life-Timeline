@@ -6,7 +6,8 @@ export const FITNESS_TAB = "Fitness";
 /** Days whose total step count is above this get highlighted. */
 export const HIGH_STEPS = 20_000;
 
-const BIKE = /\b(bik(e|es|ed|ing)|cycl(e|ed|ing)|bicycl\w*)\b/i;
+/** Biking words, or a Strava "Ride:" segment (Strava calls bike rides "Ride"). */
+const BIKE = /\b(bik(e|es|ed|ing)|cycl(e|ed|ing)|bicycl\w*)\b|(^|\|)\s*ride:/im;
 const RUN = /\b(run|runs|running)\b/i;
 const STEPS = /(\d[\d,.]*)\s*(k?)\s*steps?\b/i;
 
@@ -64,4 +65,36 @@ export function dayFitness(entries: Entry[] | undefined): DayFitness {
     out.steps += parseSteps(text)?.count ?? 0;
   }
   return out;
+}
+
+/** A "Strava: …" or "Ride: …" segment: "<Label>: <Title> — <Stats> — <Description>". */
+const ACTIVITY_SEGMENT = /^(strava|ride)\s*:\s*([\s\S]*)$/i;
+
+/**
+ * Lays out the Strava / Ride parts of a stats cell. The cell's " | "-separated
+ * segments go on their own lines; an activity segment becomes
+ *   Strava:
+ *   - Title
+ *   - Stats
+ *   - Description
+ * (Description only when written; its surrounding quotes are dropped.)
+ * Text without such a segment is returned unchanged.
+ */
+export function formatActivityText(text: string): string {
+  const segments = text.split(/\s+\|\s+/).map((seg) => seg.trim().replace(/[\s;,]+$/, "")).filter(Boolean);
+  if (!segments.some((seg) => ACTIVITY_SEGMENT.test(seg))) return text;
+
+  return segments
+    .map((seg) => {
+      const m = seg.match(ACTIVITY_SEGMENT);
+      if (!m) return seg;
+      const label = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+      const [title, stats, ...rest] = m[2].split(/\s+[—–]\s+/).map((p) => p.trim());
+      const description = rest
+        .join(" — ")
+        .replace(/^["“]([\s\S]*?)["”]([\s\S]*)$/, "$1$2")
+        .trim();
+      return [`${label}:`, ...[title, stats, description].filter(Boolean).map((p) => `- ${p}`)].join("\n");
+    })
+    .join("\n");
 }

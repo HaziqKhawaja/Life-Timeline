@@ -28,3 +28,13 @@ const URL_IN_TEXT = /https?:\/\/[^\s<>"')\]]+/g;
 export function driveIdsInText(text: string): string[] {
   return (text.match(URL_IN_TEXT) ?? []).flatMap((u) => driveFileId(u) ?? []);
 }
+
+/** Text with plain-text Drive links removed. */
+export const stripDriveUrls = (text: string) => text.replace(URL_IN_TEXT, (u) => (driveFileId(u) ? "" : u));
+
+/** A filename with a non-image extension (a Drive chip for a PDF, doc, etc.), which is not treated as an image. */
+export const isNonImageFilename = (name: string) => /\.(pdf|docx?|xlsx?|pptx?|csv|txt|zip|mp3|m4a|wav)$/i.test(name.trim());
+
+/** Text with image filenames ("IMG_1234.jpg", "4003e4fa-….jpg") removed. */
+export const stripImageFilenames = (text: string) =>
+  text.replace(/[\w\-.()]+\.(jpe?g|png|gif|webp|heic|heif|avif|tiff?|bmp)\b/gi, "");

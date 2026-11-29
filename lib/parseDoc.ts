@@ -1,4 +1,4 @@
-import { FITNESS_TAB, fitnessFallbackTitle } from "./fitness";
+import { FITNESS_TAB, fitnessFallbackTitle, formatActivityText } from "./fitness";
 import { parseDateCell } from "./parseDate";
 import type { DocTab, Entry, TimelineData, UndatedEntry } from "./types";
 
@@ -110,7 +110,7 @@ export function parseDocTabs(rawTabs: DocTab[]): TimelineData {
 
         const fields: Field[] = [];
         cells.forEach((value, c) => {
-          if (value) fields.push({ label: header[c] || `Column ${c + 1}`, value });
+          if (value) fields.push({ label: header[c] || `Column ${c + 1}`, value: formatActivityText(value) });
         });
 
         const parsed = parseDateCell(rawDate, year);
@@ -136,7 +136,7 @@ export function parseDocTabs(rawTabs: DocTab[]): TimelineData {
         };
         const category = catCol >= 0 ? cells[catCol] : "";
         if (category) entry.category = category;
-        const notes = notesCol >= 0 ? cells[notesCol] : "";
+        const notes = notesCol >= 0 ? formatActivityText(cells[notesCol] ?? "") : "";
         if (notes) entry.notes = notes;
         if (media.length) entry.media = media;
         entries.push(entry);
