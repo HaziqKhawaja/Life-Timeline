@@ -1,3 +1,4 @@
+import { FITNESS_TAB, fitnessFallbackTitle } from "./fitness";
 import { parseDateCell } from "./parseDate";
 import type { DocTab, Entry, TimelineData, UndatedEntry } from "./types";
 
@@ -33,26 +34,6 @@ export function tabLabel(title: string): string | null {
   const stripped = title.replace(/\btimelines?\b/gi, "").replace(/\s{2,}/g, " ").replace(/^[\s\-–—:|]+|[\s\-–—:|]+$/g, "");
   if (!stripped) return null;
   return TAB_RENAMES[stripped.toLowerCase()] ?? stripped;
-}
-
-/** Chip label of the fitness tab, whose blank titles fall back to an activity name. */
-const FITNESS_TAB = "Fitness";
-
-/**
- * Title for a fitness row with a blank title, derived from its other cells:
- * "Bike Ride" if biking/cycling is mentioned, else "Run" if running is, else
- * "N Steps" from a step count. Returns "" when nothing matches.
- */
-export function fitnessFallbackTitle(text: string): string {
-  if (/\b(bik(e|es|ed|ing)|cycl(e|ed|ing)|bicycl\w*)\b/i.test(text)) return "Bike Ride";
-  if (/\b(run|runs|running)\b/i.test(text)) return "Run";
-  const m = text.match(/(\d[\d,.]*\s*k?)\s*steps?\b/i);
-  if (m) {
-    const raw = m[1].replace(/\s+/g, "");
-    const n = /^[\d,]+$/.test(raw) ? Number(raw.replace(/,/g, "")).toLocaleString("en-US") : raw;
-    return `${n} Steps`;
-  }
-  return "";
 }
 
 export function parseDocTabs(rawTabs: DocTab[]): TimelineData {

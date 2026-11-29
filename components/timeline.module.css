@@ -231,6 +231,7 @@
 }
 
 .miniDay {
+  position: relative;
   height: max(34px, 11.5cqi);
   display: flex;
   flex-direction: column;
@@ -759,4 +760,43 @@
   font-family: var(--font-geist-mono), ui-monospace, monospace;
   font-size: 13px;
   color: var(--muted);
+}
+
+/* ---------- Fitness day markers ---------- */
+
+.dayBadges {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+  gap: 1px;
+  color: var(--fitness);
+  pointer-events: none;
+}
+.dayBadges svg {
+  width: clamp(9px, 3cqi, 12px);
+  height: clamp(9px, 3cqi, 12px);
+}
+.bigDay .dayBadges {
+  top: 6px;
+  right: 6px;
+  gap: 3px;
+  pointer-events: auto;
+}
+.bigDay .dayBadges svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* >20K-step days: gradient day number (today keeps its filled circle). */
+.miniDay[data-high-steps]:not([data-today]) .miniNum,
+.bigDay[data-high-steps]:not([data-today]) .bigNum {
+  background-image: var(--high-steps);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 700;
+}
+.bigDay[data-high-steps]:not([data-today]) .bigNum:hover {
+  background-color: var(--hover);
 }

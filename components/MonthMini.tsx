@@ -1,5 +1,7 @@
 import { MONTH_NAMES, WEEKDAYS, type MonthLayout } from "@/lib/calendarLayout";
+import { fitnessByDay, HIGH_STEPS } from "@/lib/fitness";
 import type { Entry, ISODate } from "@/lib/types";
+import { DayBadges } from "./FitnessIcons";
 import s from "./timeline.module.css";
 
 interface Props {
@@ -20,6 +22,7 @@ function dotTabs(entries: Entry[] | undefined): string[] {
 
 export default function MonthMini({ layout, today, colorOf, onOpen }: Props) {
   const lanes = Math.min(layout.laneCount, MAX_LANES);
+  const fitness = fitnessByDay(layout.singles);
   return (
     <button
       className={s.month}
@@ -40,9 +43,16 @@ export default function MonthMini({ layout, today, colorOf, onOpen }: Props) {
         {layout.weeks.map((w, wi) => (
           <div key={wi} className={s.miniWeek}>
             {w.days.map((day, di) => (
-              <div key={di} className={s.miniDay} data-empty={!day || undefined} data-today={day === today || undefined}>
+              <div
+                key={di}
+                className={s.miniDay}
+                data-empty={!day || undefined}
+                data-today={day === today || undefined}
+                data-high-steps={(day && (fitness.get(day)?.steps ?? 0) > HIGH_STEPS) || undefined}
+              >
                 {day && (
                   <>
+                    <DayBadges fitness={fitness.get(day)} />
                     <span className={s.miniNum}>{Number(day.slice(8))}</span>
                     <span className={s.dots}>
                       {dotTabs(layout.singles.get(day)).map((tab) => (

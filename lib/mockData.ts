@@ -83,7 +83,7 @@ const uni: DocBlock[] = [
 const WALK_HEADER = ["Route", "People", "Category/Stats", "Media", "Date"];
 function walkingYear(year: number, seed: number, fromMonth: number, toMonth: number): string[][] {
   const r = rng(seed);
-  const routes = [["Fitpark", "Workout"], ["Stony Trail Left", "Run"], ["Stony Trail Right", "Walk"], ["River loop", "Walk · 6.2 km"], ["Nose Hill", "Hike"]];
+  const routes = [["Fitpark", "Workout"], ["Stony Trail Left", "Run"], ["Stony Trail Right", "Walk"], ["River loop", "Walk · 6.2 km"], ["Nose Hill", "Hike"], ["", "Walk · 21,400 steps"], ["", "Walk · 9,800 steps"], ["Bow River pathway", "Bike"]];
   const people = ["", "", "", "Ammar", "Sarim"];
   const rows: string[][] = [];
   for (let m = fromMonth; m <= toMonth; m++) {

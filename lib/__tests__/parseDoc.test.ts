@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fitnessFallbackTitle, parseDocTabs, tabLabel } from "../parseDoc";
+import { fitnessFallbackTitle } from "../fitness";
+import { parseDocTabs, tabLabel } from "../parseDoc";
 import type { DocTab } from "../types";
 
 const p = (text: string) => ({ type: "paragraph" as const, text });

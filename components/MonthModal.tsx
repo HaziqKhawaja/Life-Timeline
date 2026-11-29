@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatDate, formatRange, WEEKDAYS, type MonthLayout } from "@/lib/calendarLayout";
+import { fitnessByDay, HIGH_STEPS } from "@/lib/fitness";
 import type { Entry, ISODate } from "@/lib/types";
+import { DayBadges } from "./FitnessIcons";
 import { Chevron } from "./Timeline";
 import s from "./timeline.module.css";
 
@@ -22,6 +24,7 @@ const MAX_CHIPS = 3;
 export default function MonthModal({ layout, title, today, colorOf, onClose, onNav }: Props) {
   const [sel, setSel] = useState<Selection>(null);
   const dialog = useRef<HTMLDivElement>(null);
+  const fitness = fitnessByDay(layout.singles);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -81,9 +84,16 @@ export default function MonthModal({ layout, title, today, colorOf, onClose, onN
                   const singles = day ? layout.singles.get(day) ?? [] : [];
                   const overflow = singles.length - MAX_CHIPS;
                   return (
-                    <div key={di} className={s.bigDay} data-empty={!day || undefined} data-today={day === today || undefined}>
+                    <div
+                      key={di}
+                      className={s.bigDay}
+                      data-empty={!day || undefined}
+                      data-today={day === today || undefined}
+                      data-high-steps={(day && (fitness.get(day)?.steps ?? 0) > HIGH_STEPS) || undefined}
+                    >
                       {day && (
                         <>
+                          <DayBadges fitness={fitness.get(day)} />
                           <button className={s.bigNum} onClick={() => setSel({ kind: "day", day })} aria-label={`Show all entries on ${formatDate(day)}`}>
                             {Number(day.slice(8))}
                           </button>
