@@ -16,6 +16,8 @@
 }
 
 .header {
+  /* Above the strip so header popovers (people filter) overlay the calendar. */
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
