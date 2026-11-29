@@ -7,6 +7,7 @@ import type { ISODate, TimelineData } from "@/lib/types";
 import HeaderActions from "./HeaderActions";
 import MonthMini from "./MonthMini";
 import MonthModal from "./MonthModal";
+import PeopleFilter from "./PeopleFilter";
 import SeasonBackdrop from "./SeasonBackdrop";
 import UndatedList from "./UndatedList";
 import s from "./timeline.module.css";
@@ -22,6 +23,7 @@ interface Props {
 export default function Timeline({ data, initialYear, today, source, canLock }: Props) {
   const [year, setYear] = useState(initialYear);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [people, setPeople] = useState<Set<string>>(new Set());
   const [openMonth, setOpenMonth] = useState<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const todayYear = Number(today.slice(0, 4));
@@ -73,16 +75,35 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
     return [lo, hi];
   }, [data.entries, initialYear]);
 
-  const visible = useMemo(() => data.entries.filter((e) => !hidden.has(e.tab)), [data.entries, hidden]);
+  // Selecting people keeps only entries that include at least one of them.
+  const withPeople = useCallback(
+    (e: { people?: string[] }) => people.size === 0 || (e.people?.some((p) => people.has(p)) ?? false),
+    [people],
+  );
+  const byPeople = useMemo(() => data.entries.filter(withPeople), [data.entries, withPeople]);
+  const visible = useMemo(() => byPeople.filter((e) => !hidden.has(e.tab)), [byPeople, hidden]);
+  const undated = useMemo(() => data.undated.filter(withPeople), [data.undated, withPeople]);
 
   const yearStart = `${year}-01-01`;
   const yearEnd = `${year}-12-31`;
   const countsByTab = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const e of data.entries) {
+    for (const e of byPeople) {
       if (e.start <= yearEnd && e.end >= yearStart) counts.set(e.tab, (counts.get(e.tab) ?? 0) + 1);
     }
     return counts;
+  }, [byPeople, yearStart, yearEnd]);
+
+  // Everyone with an event this year (any tab), most frequent first.
+  const peopleOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const e of data.entries) {
+      if (e.start > yearEnd || e.end < yearStart) continue;
+      for (const p of e.people ?? []) counts.set(p, (counts.get(p) ?? 0) + 1);
+    }
+    return [...counts]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   }, [data.entries, yearStart, yearEnd]);
 
   const months = useMemo(() => Array.from({ length: 12 }, (_, i) => layoutMonth(year, i + 1, visible)), [year, visible]);
@@ -182,6 +203,7 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
               </button>
             );
           })}
+          <PeopleFilter options={peopleOptions} selected={people} onChange={setPeople} />
           <HeaderActions source={source} canLock={canLock} />
         </div>
       </header>
@@ -201,7 +223,7 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
       </div>
 
       <footer className={s.footer}>
-        <UndatedList items={data.undated} colorOf={colorOf} />
+        <UndatedList items={undated} colorOf={colorOf} />
       </footer>
 
       {openMonth !== null && (

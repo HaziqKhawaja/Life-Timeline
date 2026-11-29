@@ -1,5 +1,6 @@
 import { FITNESS_TAB, fitnessFallbackTitle, formatActivityText } from "./fitness";
 import { parseDateCell } from "./parseDate";
+import { PEOPLE_HEADER, splitPeople } from "./people";
 import type { DocTab, Entry, TimelineData, UndatedEntry } from "./types";
 
 type Field = { label: string; value: string };
@@ -88,6 +89,7 @@ export function parseDocTabs(rawTabs: DocTab[]): TimelineData {
         : findCol(lower, (h) => /date|season|when|start/.test(h));
       const catCol = findCol(lower, (h) => /category|type/.test(h));
       const notesCol = findCol(lower, (h) => /notes?/.test(h));
+      const peopleCol = findCol(lower, (h) => PEOPLE_HEADER.test(h));
 
       data.forEach((cells, rowIndex) => {
         const media = (mediaRows?.[dataStart + rowIndex] ?? []).flat();
@@ -113,9 +115,11 @@ export function parseDocTabs(rawTabs: DocTab[]): TimelineData {
           if (value) fields.push({ label: header[c] || `Column ${c + 1}`, value: formatActivityText(value) });
         });
 
+        const people = peopleCol >= 0 ? splitPeople(cells[peopleCol] ?? "") : [];
+
         const parsed = parseDateCell(rawDate, year);
         if (!parsed) {
-          if (title) undated.push({ tab: tab.title, title, rawDate, fields });
+          if (title) undated.push({ tab: tab.title, title, rawDate, fields, ...(people.length && { people }) });
           return;
         }
 
@@ -138,6 +142,7 @@ export function parseDocTabs(rawTabs: DocTab[]): TimelineData {
         if (category) entry.category = category;
         const notes = notesCol >= 0 ? formatActivityText(cells[notesCol] ?? "") : "";
         if (notes) entry.notes = notes;
+        if (people.length) entry.people = people;
         if (media.length) entry.media = media;
         entries.push(entry);
       });

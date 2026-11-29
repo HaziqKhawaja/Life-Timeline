@@ -39,6 +39,8 @@ export interface Entry {
   rawDate: string;
   category?: string;
   notes?: string;
+  /** Names from the People column, split and cleaned. Omitted when empty. */
+  people?: string[];
   /** Every non-empty column of the row, keyed by the header text as written, in column order. */
   fields: { label: string; value: string }[];
   /** Images anywhere in the row. */
@@ -49,6 +51,7 @@ export interface UndatedEntry {
   tab: string;
   title: string;
   rawDate: string;
+  people?: string[];
   fields: { label: string; value: string }[];
 }
 
