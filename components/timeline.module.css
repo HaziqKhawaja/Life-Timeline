@@ -861,18 +861,31 @@
 }
 
 .viewer {
+  /* Room for the close button / counter (top, bottom) and the prev/next arrows (sides). */
+  --viewer-pad-y: 56px;
+  --viewer-pad-x: 16px;
   position: fixed;
   inset: 0;
   z-index: 20;
   display: grid;
   place-items: center;
-  padding: 56px 16px;
+  padding: var(--viewer-pad-y) var(--viewer-pad-x);
   background: rgb(0 0 0 / 0.86);
   animation: fade 0.15s ease;
 }
+@media (min-width: 640px) {
+  .viewer {
+    --viewer-pad-y: 64px;
+    --viewer-pad-x: 72px;
+  }
+}
+/* Capped by the viewport itself: in an auto-sized grid row, max-height: 100% doesn't constrain. */
 .viewer img {
-  max-width: 100%;
-  max-height: 100%;
+  width: auto;
+  height: auto;
+  max-width: calc(100vw - 2 * var(--viewer-pad-x));
+  max-height: calc(100vh - 2 * var(--viewer-pad-y));
+  max-height: calc(100dvh - 2 * var(--viewer-pad-y));
   object-fit: contain;
   border-radius: 8px;
   box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
