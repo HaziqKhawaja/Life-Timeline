@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { layoutMonth, MONTH_NAMES, tabColor } from "@/lib/calendarLayout";
 import { pickSeason, seasonOf, type Season } from "@/lib/season";
-import type { ISODate, TimelineData } from "@/lib/types";
+import type { Entry, ISODate, TimelineData } from "@/lib/types";
+import GalleryModal, { monthInYear } from "./GalleryModal";
 import HeaderActions from "./HeaderActions";
 import MonthMini from "./MonthMini";
 import MonthModal from "./MonthModal";
 import PeopleFilter from "./PeopleFilter";
 import SeasonBackdrop from "./SeasonBackdrop";
 import UndatedList from "./UndatedList";
+import g from "./gallery.module.css";
 import s from "./timeline.module.css";
 
 interface Props {
@@ -25,6 +27,9 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [people, setPeople] = useState<Set<string>>(new Set());
   const [openMonth, setOpenMonth] = useState<number | null>(null);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  // Entry picked in the gallery, pre-selected when its month opens.
+  const [focusEntry, setFocusEntry] = useState<Entry | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const todayYear = Number(today.slice(0, 4));
   const todayMonth = Number(today.slice(5, 7));
@@ -106,6 +111,14 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   }, [data.entries, yearStart, yearEnd]);
 
+  // Entries with images this year, respecting the tab and people filters.
+  const galleryEntries = useMemo(
+    () => visible.filter((e) => e.media?.length && e.start <= yearEnd && e.end >= yearStart),
+    [visible, yearStart, yearEnd],
+  );
+  const photoCount = galleryEntries.reduce((n, e) => n + e.media!.length, 0);
+  const closeGallery = useCallback(() => setGalleryOpen(false), []);
+
   const months = useMemo(() => Array.from({ length: 12 }, (_, i) => layoutMonth(year, i + 1, visible)), [year, visible]);
   const colorOf = useCallback((tab: string) => tabColor(data.tabs, tab), [data.tabs]);
 
@@ -146,9 +159,9 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
   };
 
   // ←/→ or J/L scroll the months; with Shift they change the year.
-  // Disabled while the month modal is open, since it uses the arrows itself.
+  // Disabled while a modal is open, since the month modal uses the arrows itself.
   useEffect(() => {
-    if (openMonth !== null) return;
+    if (openMonth !== null || galleryOpen) return;
     const onKey = (ev: KeyboardEvent) => {
       if (ev.metaKey || ev.ctrlKey || ev.altKey || (ev.repeat && ev.shiftKey)) return;
       const t = ev.target as HTMLElement | null;
@@ -161,7 +174,7 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openMonth, minYear, maxYear]);
+  }, [openMonth, galleryOpen, minYear, maxYear]);
 
   const toggleTab = (tab: string) =>
     setHidden((prev) => {
@@ -226,14 +239,43 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
         <UndatedList items={undated} colorOf={colorOf} />
       </footer>
 
+      <button className={g.fab} onClick={() => setGalleryOpen(true)} aria-label={`Open gallery: ${photoCount} photos in ${year}`}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <rect x="3" y="3" width="18" height="18" rx="3" />
+          <circle cx="9" cy="9" r="2" />
+          <path d="M21 15l-5-5L5 21" />
+        </svg>
+        Gallery
+        <span className={g.fabCount}>{photoCount}</span>
+      </button>
+
+      {galleryOpen && (
+        <GalleryModal
+          year={year}
+          entries={galleryEntries}
+          colorOf={colorOf}
+          onClose={closeGallery}
+          onPick={(entry) => {
+            setGalleryOpen(false);
+            setFocusEntry(entry);
+            setOpenMonth(monthInYear(entry, year));
+          }}
+        />
+      )}
+
       {openMonth !== null && (
         <MonthModal
           key={`${year}-${openMonth}`}
           layout={months[openMonth - 1]}
           today={today}
           colorOf={colorOf}
-          onClose={() => setOpenMonth(null)}
+          initialEntry={focusEntry ?? undefined}
+          onClose={() => {
+            setOpenMonth(null);
+            setFocusEntry(null);
+          }}
           onNav={(dir) => {
+            setFocusEntry(null);
             const next = openMonth + dir;
             if (next >= 1 && next <= 12) setOpenMonth(next);
           }}

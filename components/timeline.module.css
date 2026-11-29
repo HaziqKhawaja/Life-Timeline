@@ -4,7 +4,8 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
-  padding: 28px 0 24px;
+  /* Bottom room for the floating Gallery button. */
+  padding: 28px 0 calc(88px + env(safe-area-inset-bottom));
 }
 
 /* ---------- Header ---------- */

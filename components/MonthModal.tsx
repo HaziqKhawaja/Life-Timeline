@@ -16,14 +16,16 @@ interface Props {
   colorOf: (tab: string) => string;
   onClose: () => void;
   onNav: (dir: -1 | 1) => void;
+  /** Entry to show in the details panel on open (e.g. picked from the gallery). */
+  initialEntry?: Entry;
 }
 
 type Selection = { kind: "entry"; entry: Entry } | { kind: "day"; day: ISODate } | null;
 
 const MAX_CHIPS = 3;
 
-export default function MonthModal({ layout, title, today, colorOf, onClose, onNav }: Props) {
-  const [sel, setSel] = useState<Selection>(null);
+export default function MonthModal({ layout, title, today, colorOf, onClose, onNav, initialEntry }: Props) {
+  const [sel, setSel] = useState<Selection>(initialEntry ? { kind: "entry", entry: initialEntry } : null);
   const [viewer, setViewer] = useState<{ media: MediaRef[]; index: number } | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const markers = dayMarkers(layout);
@@ -254,7 +256,7 @@ function ViewerImage({ src }: { src: string }) {
   return <img src={src} alt="" onError={() => setFailed(true)} />;
 }
 
-function BrokenImageIcon({ size = 22 }: { size?: number }) {
+export function BrokenImageIcon({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M21 13V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8" />
