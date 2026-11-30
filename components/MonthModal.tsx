@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { formatDate, formatRange, WEEKDAYS, type MonthLayout } from "@/lib/calendarLayout";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { formatDate, formatRange, WEEKDAYS, type MonthLayout, type WeekLayout } from "@/lib/calendarLayout";
 import { dayMarkers } from "@/lib/dayMarkers";
 import { mediaUrl } from "@/lib/mediaRef";
 import type { Entry, ISODate, MediaRef } from "@/lib/types";
@@ -18,17 +18,40 @@ interface Props {
   onNav: (dir: -1 | 1) => void;
   /** Entry to show in the details panel on open (e.g. picked from the gallery). */
   initialEntry?: Entry;
+  /** Show one week at a time instead of the whole month. */
+  weekView: boolean;
+  onWeekViewChange: (on: boolean) => void;
+  /** In week view, which week to open on when arriving from the neighbouring month. */
+  startWeek?: "first" | "last";
+  /** Like onNav, but lands on the first/last week of the new month (week view crossing a month edge). */
+  onNavWeek: (dir: -1 | 1) => void;
 }
 
 type Selection = { kind: "entry"; entry: Entry } | { kind: "day"; day: ISODate } | null;
 
 const MAX_CHIPS = 3;
 
-export default function MonthModal({ layout, title, today, colorOf, onClose, onNav, initialEntry }: Props) {
+export default function MonthModal({ layout, title, today, colorOf, onClose, onNav, initialEntry, weekView, onWeekViewChange, startWeek, onNavWeek }: Props) {
   const [sel, setSel] = useState<Selection>(initialEntry ? { kind: "entry", entry: initialEntry } : null);
+  const [week, setWeek] = useState(() => initialWeek(layout, today, initialEntry, startWeek));
   const [viewer, setViewer] = useState<{ media: MediaRef[]; index: number } | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const markers = dayMarkers(layout);
+  const lastWeek = layout.weeks.length - 1;
+  const atStart = weekView ? layout.month === 1 && week === 0 : layout.month === 1;
+  const atEnd = weekView ? layout.month === 12 && week === lastWeek : layout.month === 12;
+
+  // Month view steps months; week view steps weeks, rolling into the neighbouring month at the edges.
+  const step = useCallback(
+    (dir: -1 | 1) => {
+      if (!weekView) return onNav(dir);
+      const next = week + dir;
+      if (next >= 0 && next <= lastWeek) setWeek(next);
+      else onNavWeek(dir);
+    },
+    [weekView, week, lastWeek, onNav, onNavWeek],
+  );
+  const shownWeeks = weekView ? [layout.weeks[week]] : layout.weeks;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -41,12 +64,12 @@ export default function MonthModal({ layout, title, today, colorOf, onClose, onN
       if (e.key === "Escape") {
         if (sel) setSel(null);
         else onClose();
-      } else if (e.key === "ArrowLeft") onNav(-1);
-      else if (e.key === "ArrowRight") onNav(1);
+      } else if (e.key === "ArrowLeft" && !atStart) step(-1);
+      else if (e.key === "ArrowRight" && !atEnd) step(1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sel, viewer, onClose, onNav]);
+  }, [sel, viewer, onClose, step, atStart, atEnd]);
 
   useEffect(() => {
     dialog.current?.focus();
@@ -67,13 +90,24 @@ export default function MonthModal({ layout, title, today, colorOf, onClose, onN
     <div className={s.overlay} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={s.modal} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={dialog} data-panel={sel ? true : undefined}>
         <div className={s.modalHead}>
-          <button className={s.iconBtn} onClick={() => onNav(-1)} disabled={layout.month === 1} aria-label="Previous month">
+          <button className={s.iconBtn} onClick={() => step(-1)} disabled={atStart} aria-label={weekView ? "Previous week" : "Previous month"}>
             <Chevron dir="left" />
           </button>
-          <h2 className={s.modalTitle}>{title}</h2>
-          <button className={s.iconBtn} onClick={() => onNav(1)} disabled={layout.month === 12} aria-label="Next month">
+          <h2 className={s.modalTitle}>
+            {title}
+            {weekView && <span className={s.weekRange}>{weekLabel(layout.weeks[week])}</span>}
+          </h2>
+          <button className={s.iconBtn} onClick={() => step(1)} disabled={atEnd} aria-label={weekView ? "Next week" : "Next month"}>
             <Chevron dir="right" />
           </button>
+          <div className={s.viewToggle} role="group" aria-label="Calendar view">
+            <button aria-pressed={!weekView} onClick={() => onWeekViewChange(false)}>
+              Month
+            </button>
+            <button aria-pressed={weekView} onClick={() => onWeekViewChange(true)}>
+              Week
+            </button>
+          </div>
           <button className={`${s.iconBtn} ${s.closeBtn}`} onClick={onClose} aria-label="Close">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden>
               <path d="M6 6l12 12M18 6L6 18" />
@@ -82,17 +116,17 @@ export default function MonthModal({ layout, title, today, colorOf, onClose, onN
         </div>
 
         <div className={s.modalBody}>
-          <div className={s.bigCal}>
+          <div className={s.bigCal} data-week-view={weekView || undefined}>
             <div className={s.bigWeekdays}>
               {WEEKDAYS.map((d, i) => (
                 <span key={i}>{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][i] ?? d}</span>
               ))}
             </div>
-            {layout.weeks.map((w, wi) => (
+            {shownWeeks.map((w, wi) => (
               <div key={wi} className={s.bigWeek} style={{ "--lanes": w.laneCount } as React.CSSProperties}>
                 {w.days.map((day, di) => {
                   const singles = day ? layout.singles.get(day) ?? [] : [];
-                  const overflow = singles.length - MAX_CHIPS;
+                  const overflow = weekView ? 0 : singles.length - MAX_CHIPS;
                   return (
                     <div
                       key={di}
@@ -108,7 +142,7 @@ export default function MonthModal({ layout, title, today, colorOf, onClose, onN
                             {Number(day.slice(8))}
                           </button>
                           <div className={s.chips}>
-                            {singles.slice(0, overflow > 0 ? MAX_CHIPS - 1 : MAX_CHIPS).map((e) => (
+                            {(overflow > 0 ? singles.slice(0, MAX_CHIPS - 1) : weekView ? singles : singles.slice(0, MAX_CHIPS)).map((e) => (
                               <EntryChip key={e.id} entry={e} color={colorOf(e.tab)} active={sel?.kind === "entry" && sel.entry.id === e.id} onClick={() => setSel({ kind: "entry", entry: e })} />
                             ))}
                             {overflow > 0 && (
@@ -178,6 +212,26 @@ export default function MonthModal({ layout, title, today, colorOf, onClose, onN
       {viewer && <ImageViewer viewer={viewer} onIndex={(index) => setViewer({ ...viewer, index })} onClose={() => setViewer(null)} />}
     </div>
   );
+}
+
+/** Week to open on: the neighbouring-month edge, the picked entry's week, today's week, or the first. */
+function initialWeek(layout: MonthLayout, today: ISODate, entry: Entry | undefined, start: "first" | "last" | undefined): number {
+  if (start === "first") return 0;
+  if (start === "last") return layout.weeks.length - 1;
+  for (const day of [entry?.start, today]) {
+    const i = day ? layout.weeks.findIndex((w) => w.days.includes(day)) : -1;
+    if (i !== -1) return i;
+  }
+  // An entry that started in an earlier month: open on the month's first week.
+  return 0;
+}
+
+/** "Nov 2 – 8" for the in-month days of a week. */
+function weekLabel(w: WeekLayout): string {
+  const days = w.days.filter((d): d is ISODate => d !== null);
+  const [first, last] = [days[0], days[days.length - 1]];
+  const mon = formatDate(first).slice(0, 3);
+  return first === last ? `${mon} ${Number(first.slice(8))}` : `${mon} ${Number(first.slice(8))} – ${Number(last.slice(8))}`;
 }
 
 function EntryChip({ entry, color, active, onClick }: { entry: Entry; color: string; active?: boolean; onClick: () => void }) {

@@ -42,6 +42,10 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
   const closeCourses = useCallback(() => setOpenSemester(null), []);
   // Entry picked in the gallery, pre-selected when its month opens.
   const [focusEntry, setFocusEntry] = useState<Entry | null>(null);
+  // Enlarged month shows one week at a time; kept across months and reopenings.
+  const [weekView, setWeekView] = useState(false);
+  // Week to land on when week view rolls into the neighbouring month.
+  const [startWeek, setStartWeek] = useState<"first" | "last" | undefined>();
   const scroller = useRef<HTMLDivElement>(null);
   const todayYear = Number(today.slice(0, 4));
   const todayMonth = Number(today.slice(5, 7));
@@ -346,14 +350,26 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
           today={today}
           colorOf={colorOf}
           initialEntry={focusEntry ?? undefined}
+          weekView={weekView}
+          onWeekViewChange={setWeekView}
+          startWeek={startWeek}
           onClose={() => {
             setOpenMonth(null);
             setFocusEntry(null);
+            setStartWeek(undefined);
           }}
           onNav={(dir) => {
             setFocusEntry(null);
+            setStartWeek(undefined);
             const next = openMonth + dir;
             if (next >= 1 && next <= 12) setOpenMonth(next);
+          }}
+          onNavWeek={(dir) => {
+            setFocusEntry(null);
+            const next = openMonth + dir;
+            if (next < 1 || next > 12) return;
+            setStartWeek(dir === 1 ? "first" : "last");
+            setOpenMonth(next);
           }}
           title={`${MONTH_NAMES[openMonth - 1]} ${year}`}
         />

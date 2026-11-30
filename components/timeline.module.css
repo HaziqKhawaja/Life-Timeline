@@ -487,6 +487,45 @@ button.cornerIcon:hover svg {
   margin-left: auto;
 }
 
+.weekRange {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.viewToggle {
+  display: flex;
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--frost);
+}
+.viewToggle button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.viewToggle button:hover {
+  color: var(--fg);
+}
+.viewToggle button[aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--bg);
+}
+.viewToggle + .closeBtn {
+  margin-left: 0;
+}
+
 .modalBody {
   display: flex;
   min-height: 0;
@@ -526,6 +565,10 @@ button.cornerIcon:hover svg {
 }
 .bigDay[data-empty] {
   background: var(--empty);
+}
+/* Week view: one tall row, every entry listed. */
+.bigCal[data-week-view] .bigDay {
+  min-height: calc(var(--num-h) + var(--lanes) * var(--bar-h) + 340px);
 }
 
 .bigNum {
@@ -753,6 +796,7 @@ button.cornerIcon:hover svg {
     border-radius: 18px 18px 0 0;
   }
   .modalHead {
+    flex-wrap: wrap;
     padding: 12px;
   }
   .modalTitle {
@@ -780,6 +824,20 @@ button.cornerIcon:hover svg {
   }
   .chip span {
     display: none;
+  }
+  .viewToggle {
+    order: 1;
+    margin: 0 auto;
+  }
+  .viewToggle + .closeBtn {
+    margin-left: auto;
+  }
+  .viewToggle button {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+  .bigCal[data-week-view] .bigDay {
+    min-height: calc(var(--num-h) + var(--lanes) * var(--bar-h) + 220px);
   }
   .panel {
     flex: none;
