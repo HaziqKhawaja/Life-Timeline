@@ -12,10 +12,12 @@ import HeaderActions from "./HeaderActions";
 import MonthMini from "./MonthMini";
 import MonthModal from "./MonthModal";
 import PeopleFilter from "./PeopleFilter";
+import SearchPanel, { SearchIcon } from "./SearchPanel";
 import SeasonBackdrop from "./SeasonBackdrop";
 import UndatedList from "./UndatedList";
 import YearPicker from "./YearPicker";
 import g from "./gallery.module.css";
+import sp from "./search.module.css";
 import s from "./timeline.module.css";
 
 interface Props {
@@ -32,6 +34,10 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
   const [people, setPeople] = useState<Set<string>>(new Set());
   const [openMonth, setOpenMonth] = useState<number | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  // Kept while closed so reopening search shows the last query.
+  const [searchQuery, setSearchQuery] = useState("");
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
   const [openSemester, setOpenSemester] = useState<Semester | null>(null);
   const closeCourses = useCallback(() => setOpenSemester(null), []);
   // Entry picked in the gallery, pre-selected when its month opens.
@@ -170,7 +176,7 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
   // ←/→ or J/L scroll the months; with Shift they change the year.
   // Disabled while a modal is open, since the month modal uses the arrows itself.
   useEffect(() => {
-    if (openMonth !== null || galleryOpen || openSemester) return;
+    if (openMonth !== null || galleryOpen || openSemester || searchOpen) return;
     const onKey = (ev: KeyboardEvent) => {
       if (ev.metaKey || ev.ctrlKey || ev.altKey || (ev.repeat && ev.shiftKey)) return;
       const t = ev.target as HTMLElement | null;
@@ -183,7 +189,33 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openMonth, galleryOpen, openSemester, minYear, maxYear]);
+  }, [openMonth, galleryOpen, openSemester, searchOpen, minYear, maxYear]);
+
+  // "/" or ⌘K / Ctrl+K opens search from the calendar.
+  useEffect(() => {
+    if (openMonth !== null || galleryOpen || openSemester || searchOpen) return;
+    const onKey = (ev: KeyboardEvent) => {
+      const t = ev.target as HTMLElement | null;
+      const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      const cmdK = (ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k";
+      if (cmdK || (ev.key === "/" && !typing && !ev.metaKey && !ev.ctrlKey && !ev.altKey)) {
+        ev.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openMonth, galleryOpen, openSemester, searchOpen]);
+
+  // Search ignores the filters, so make sure the picked entry is visible before opening its month.
+  const openFromSearch = (entry: Entry) => {
+    setSearchOpen(false);
+    if (hidden.has(entry.tab)) toggleTab(entry.tab);
+    if (!withPeople(entry)) setPeople(new Set());
+    setYear(Number(entry.start.slice(0, 4)));
+    setFocusEntry(entry);
+    setOpenMonth(Number(entry.start.slice(5, 7)));
+  };
 
   const toggleTab = (tab: string) =>
     setHidden((prev) => {
@@ -197,6 +229,14 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
     <div className={s.page}>
       <SeasonBackdrop season={season} />
       <header className={s.header}>
+        <button
+          className={`${s.iconBtn} ${sp.trigger}`}
+          onClick={() => setSearchOpen(true)}
+          aria-label="Search all years"
+          title="Search (/)"
+        >
+          <SearchIcon />
+        </button>
         <div className={s.yearNav}>
           <button className={s.yearArrow} onClick={() => setYear((y) => y - 1)} disabled={year <= minYear} aria-label="Previous year">
             <Chevron dir="left" />
@@ -282,6 +322,18 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
             setFocusEntry(entry);
             setOpenMonth(monthInYear(entry, year));
           }}
+        />
+      )}
+
+      {searchOpen && (
+        <SearchPanel
+          entries={data.entries}
+          undated={data.undated}
+          query={searchQuery}
+          onQueryChange={setSearchQuery}
+          colorOf={colorOf}
+          onClose={closeSearch}
+          onPick={openFromSearch}
         />
       )}
 
