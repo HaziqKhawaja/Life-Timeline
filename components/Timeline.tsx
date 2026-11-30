@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { layoutMonth, MONTH_NAMES, tabColor } from "@/lib/calendarLayout";
+import { semesterFor } from "@/lib/courses";
 import { schoolYearLabel } from "@/lib/schoolYear";
 import { pickSeason, seasonOf, type Season } from "@/lib/season";
-import type { Entry, ISODate, TimelineData } from "@/lib/types";
+import type { Entry, ISODate, Semester, TimelineData } from "@/lib/types";
+import CoursesModal from "./CoursesModal";
 import GalleryModal, { monthInYear } from "./GalleryModal";
 import HeaderActions from "./HeaderActions";
 import MonthMini from "./MonthMini";
@@ -30,6 +32,8 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
   const [people, setPeople] = useState<Set<string>>(new Set());
   const [openMonth, setOpenMonth] = useState<number | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [openSemester, setOpenSemester] = useState<Semester | null>(null);
+  const closeCourses = useCallback(() => setOpenSemester(null), []);
   // Entry picked in the gallery, pre-selected when its month opens.
   const [focusEntry, setFocusEntry] = useState<Entry | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -166,7 +170,7 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
   // ←/→ or J/L scroll the months; with Shift they change the year.
   // Disabled while a modal is open, since the month modal uses the arrows itself.
   useEffect(() => {
-    if (openMonth !== null || galleryOpen) return;
+    if (openMonth !== null || galleryOpen || openSemester) return;
     const onKey = (ev: KeyboardEvent) => {
       if (ev.metaKey || ev.ctrlKey || ev.altKey || (ev.repeat && ev.shiftKey)) return;
       const t = ev.target as HTMLElement | null;
@@ -179,7 +183,7 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openMonth, galleryOpen, minYear, maxYear]);
+  }, [openMonth, galleryOpen, openSemester, minYear, maxYear]);
 
   const toggleTab = (tab: string) =>
     setHidden((prev) => {
@@ -234,9 +238,19 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
           <Chevron dir="left" />
         </button>
         <div className={s.strip} ref={scroller}>
-          {months.map((m) => (
-            <MonthMini key={m.month} layout={m} today={today} colorOf={colorOf} onOpen={() => setOpenMonth(m.month)} />
-          ))}
+          {months.map((m) => {
+            const semester = semesterFor(data.semesters, year, m.month);
+            return (
+              <MonthMini
+                key={m.month}
+                layout={m}
+                today={today}
+                colorOf={colorOf}
+                onOpen={() => setOpenMonth(m.month)}
+                onOpenCourses={semester && (() => setOpenSemester(semester))}
+              />
+            );
+          })}
         </div>
         <button className={`${s.stripArrow} ${s.stripArrowRight}`} onClick={() => scrollByCards(1)} aria-label="Scroll months right">
           <Chevron dir="right" />
@@ -270,6 +284,8 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
           }}
         />
       )}
+
+      {openSemester && <CoursesModal semester={openSemester} onClose={closeCourses} />}
 
       {openMonth !== null && (
         <MonthModal

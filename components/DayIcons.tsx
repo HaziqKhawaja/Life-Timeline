@@ -39,6 +39,23 @@ export function PhotoIcon() {
   );
 }
 
+export function SuitcaseIcon() {
+  return (
+    <svg {...svgProps}>
+      <rect x="3" y="7" width="18" height="13" rx="2" />
+      <path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12.5h18" />
+    </svg>
+  );
+}
+
+export function BookIcon() {
+  return (
+    <svg {...svgProps}>
+      <path d="M12 6.5C10.5 5.2 8.3 4.5 6 4.5c-1.1 0-2.1.15-3 .45V19c.9-.3 1.9-.45 3-.45 2.3 0 4.5.7 6 2 1.5-1.3 3.7-2 6-2 1.1 0 2.1.15 3 .45V4.95c-.9-.3-1.9-.45-3-.45-2.3 0-4.5.7-6 2zM12 6.5v14" />
+    </svg>
+  );
+}
+
 /** Bike / run / photo badges for the top-right corner of a calendar day. */
 export function DayBadges({ markers }: { markers: DayMarkers | undefined }) {
   if (!markers || (!markers.bike && !markers.run && !markers.photo)) return null;

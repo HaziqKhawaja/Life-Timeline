@@ -55,10 +55,27 @@ export interface UndatedEntry {
   fields: { label: string; value: string }[];
 }
 
+export type Term = "Winter" | "Spring/Summer" | "Fall";
+
+export interface Course {
+  /** As written, e.g. "CPSC 471 (Custom Clicks)". */
+  name: string;
+  /** Who it was taken with, as written. */
+  with?: string;
+}
+
+export interface Semester {
+  year: number;
+  term: Term;
+  courses: Course[];
+}
+
 export interface TimelineData {
   /** Tab titles in document order (defines color assignment). */
   tabs: string[];
   entries: Entry[];
   /** Rows that had content but no parseable date. */
   undated: UndatedEntry[];
+  /** Courses from the Uni tab, one per semester that had any. */
+  semesters: Semester[];
 }

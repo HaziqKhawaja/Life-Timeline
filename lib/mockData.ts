@@ -67,7 +67,26 @@ const uniFiller = (() => {
   }
   return rows;
 })();
+const coursePara = (text: string): DocBlock => ({ type: "paragraph", text });
 const uni: DocBlock[] = [
+  ...[
+    "2025:",
+    "Winter:",
+    "Gigadat Internship",
+    "Fall:",
+    "CPSC 441 with Umar",
+    "CPSC 409 with Umar",
+    "2026:",
+    "Winter:",
+    "CPSC 559 with Umar, Saksham",
+    "SENG 513 with Alex",
+    "Spring/Summer:",
+    "Internship Hunt (Unsuccessful)",
+    "Fall:",
+    "CPSC 571 with Janet",
+    "MUSI 307",
+    "EVENTS",
+  ].map(coursePara),
   ...yearTable(2026, UNI_HEADER, [
     ["First Day Uni", "Sahib => Leah => Sarim, Hassan", "Sept 1 2026", "Won Mac Hall $10 voucher"],
     ["Devil Judge Episode", "Ali, Saksham", "Sept 4 2026", ""],

@@ -167,12 +167,25 @@
   }
 }
 
-.month {
+/* Holds a month card plus the corner icons, which sit on top of it but outside its button. */
+.monthWrap {
+  position: relative;
   flex: 0 0 auto;
+  display: flex;
   /* Scale cards with viewport height so tall screens aren't mostly empty. */
   width: clamp(280px, calc((100dvh - 230px) * 0.82), 460px);
   container-type: inline-size;
   scroll-snap-align: start;
+  transition: transform 0.18s ease;
+}
+.monthWrap:hover {
+  transform: translateY(-3px);
+}
+
+.month {
+  flex: 1;
+  min-width: 0;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -184,10 +197,9 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s;
+  transition: box-shadow 0.18s ease, border-color 0.18s;
 }
-.month:hover {
-  transform: translateY(-3px);
+.monthWrap:hover .month {
   box-shadow: var(--shadow);
   border-color: var(--border-strong);
 }
@@ -199,8 +211,73 @@
 .monthHead {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
+  gap: 8px;
   padding: 0 4px;
+}
+
+/* Suitcase / book icons at the top right of a month card, level with the month name. */
+.cornerIcons {
+  position: absolute;
+  top: 13px;
+  right: 12px;
+  display: flex;
+  gap: 2px;
+}
+.cornerIcon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(26px, 8cqi, 32px);
+  height: clamp(26px, 8cqi, 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  cursor: default;
+}
+button.cornerIcon {
+  cursor: pointer;
+}
+button.cornerIcon:hover {
+  background: var(--hover);
+}
+.cornerIcon:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.cornerIcon svg {
+  width: clamp(14px, 4.4cqi, 18px);
+  height: clamp(14px, 4.4cqi, 18px);
+  opacity: 0.7;
+}
+button.cornerIcon:hover svg {
+  opacity: 1;
+}
+/* Tooltip below the icon, right-aligned so it stays inside the card (the strip clips overflow). */
+.cornerIcon[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 3;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--fg);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 -2px;
+  transition: opacity 0.12s, translate 0.12s;
+}
+.cornerIcon[data-tip]:hover::after,
+.cornerIcon[data-tip]:focus-visible::after {
+  opacity: 1;
+  translate: 0 0;
 }
 
 .monthName {
@@ -664,7 +741,7 @@
     padding: 6px 16px 16px;
     scroll-padding: 0 16px;
   }
-  .month {
+  .monthWrap {
     width: min(340px, calc(100vw - 48px));
   }
   .overlay {
