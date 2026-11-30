@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { formatRange } from "@/lib/calendarLayout";
 import { excerpt, highlight, queryTerms, search, type SearchHit } from "@/lib/search";
 import type { Entry, UndatedEntry } from "@/lib/types";
+import { PeopleIcon } from "./DayIcons";
 import s from "./search.module.css";
 
 interface Props {
@@ -170,6 +171,7 @@ function Result({ hit, index, active, terms, color, onHover, onClick }: {
         <span className={s.hitTitle}>
           <Marked text={entry.title} terms={terms} />
         </span>
+        <PeopleIcon people={entry.people} />
         <span className={s.date}>{date}</span>
       </div>
       <div className={s.meta}>
