@@ -5,7 +5,7 @@ import { formatDate, formatRange, WEEKDAYS, type MonthLayout, type WeekLayout } 
 import { dayMarkers } from "@/lib/dayMarkers";
 import { mediaUrl } from "@/lib/mediaRef";
 import type { Entry, ISODate, MediaRef } from "@/lib/types";
-import { DayBadges, PeopleIcon, peopleLabel } from "./DayIcons";
+import { DayBadges, EntryIcons, PeopleIcon, peopleLabel } from "./DayIcons";
 import { Chevron } from "./Timeline";
 import s from "./timeline.module.css";
 
@@ -176,7 +176,7 @@ export default function MonthModal({ layout, title, today, colorOf, onClose, onN
                     }
                   >
                     {sg.continuesLeft && "‹ "}
-                    <PeopleIcon people={sg.entry.people} />
+                    <EntryIcons entry={sg.entry} />
                     {sg.entry.title}
                   </button>
                 ))}
@@ -240,7 +240,7 @@ function EntryChip({ entry, color, active, onClick }: { entry: Entry; color: str
     <button className={s.chip} data-active={active || undefined} onClick={onClick} style={{ "--c": color } as React.CSSProperties} title={entry.title}>
       <i />
       <span>{entry.title}</span>
-      <PeopleIcon people={entry.people} />
+      <EntryIcons entry={entry} />
     </button>
   );
 }

@@ -1,4 +1,6 @@
 import { dayIcons, type DayMarkers } from "@/lib/dayMarkers";
+import { dayFitness } from "@/lib/fitness";
+import type { Entry } from "@/lib/types";
 import s from "./timeline.module.css";
 
 const svgProps = {
@@ -104,6 +106,33 @@ export function PeopleIcon({ people }: { people: string[] | undefined }) {
   return (
     <span className={s.peopleIcon} title={peopleLabel(people)} role="img" aria-label={peopleLabel(people)}>
       <PeopleGlyph count={people.length} />
+    </span>
+  );
+}
+
+/** One entry's own icons beside its title (photo, people, bike, run), for the enlarged month on wide screens. */
+export function EntryIcons({ entry }: { entry: Entry }) {
+  const f = dayFitness([entry]);
+  const photo = !!entry.media?.length;
+  if (!photo && !entry.people?.length && !f.bike && !f.run) return null;
+  return (
+    <span className={s.entryIcons}>
+      {photo && (
+        <span className={s.peopleIcon} title="Photos" role="img" aria-label="Photos">
+          <PhotoIcon />
+        </span>
+      )}
+      <PeopleIcon people={entry.people} />
+      {f.bike && (
+        <span className={s.peopleIcon} title="Bike ride" role="img" aria-label="Bike ride">
+          <BikeIcon />
+        </span>
+      )}
+      {f.run && (
+        <span className={s.peopleIcon} title="Run" role="img" aria-label="Run">
+          <RunIcon />
+        </span>
+      )}
     </span>
   );
 }
