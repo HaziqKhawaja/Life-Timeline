@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { layoutMonth, MONTH_NAMES, tabColor } from "@/lib/calendarLayout";
+import { schoolYearLabel } from "@/lib/schoolYear";
 import { pickSeason, seasonOf, type Season } from "@/lib/season";
 import type { Entry, ISODate, TimelineData } from "@/lib/types";
 import GalleryModal, { monthInYear } from "./GalleryModal";
@@ -11,6 +12,7 @@ import MonthModal from "./MonthModal";
 import PeopleFilter from "./PeopleFilter";
 import SeasonBackdrop from "./SeasonBackdrop";
 import UndatedList from "./UndatedList";
+import YearPicker from "./YearPicker";
 import g from "./gallery.module.css";
 import s from "./timeline.module.css";
 
@@ -33,7 +35,9 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
   const scroller = useRef<HTMLDivElement>(null);
   const todayYear = Number(today.slice(0, 4));
   const todayMonth = Number(today.slice(5, 7));
-  const [season, setSeason] = useState<Season>(() => seasonOf(initialYear === todayYear ? todayMonth : 1));
+  // Month nearest the centre of the strip; drives the season backdrop and the school-year subtitle.
+  const [focusMonth, setFocusMonth] = useState(() => (initialYear === todayYear ? todayMonth : 1));
+  const [season, setSeason] = useState<Season>(() => seasonOf(focusMonth));
 
   // The backdrop shows the season most of the visible month cards (≥ half on screen) belong to.
   const updateSeason = useCallback(() => {
@@ -50,6 +54,7 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
     visible.sort((a, b) => a.dist - b.dist);
     const next = pickSeason(visible.map((v) => v.month));
     if (next) setSeason(next);
+    if (visible.length) setFocusMonth(visible[0].month);
   }, []);
 
   useEffect(() => {
@@ -192,7 +197,10 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
           <button className={s.yearArrow} onClick={() => setYear((y) => y - 1)} disabled={year <= minYear} aria-label="Previous year">
             <Chevron dir="left" />
           </button>
-          <h1 className={s.year}>{year}</h1>
+          <div className={s.yearTitle}>
+            <YearPicker year={year} minYear={minYear} maxYear={maxYear} onChange={setYear} />
+            <p className={s.schoolYear}>{schoolYearLabel(year, focusMonth)}</p>
+          </div>
           <button className={s.yearArrow} onClick={() => setYear((y) => y + 1)} disabled={year >= maxYear} aria-label="Next year">
             <Chevron dir="right" />
           </button>

@@ -29,18 +29,23 @@
 .yearNav {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 18px;
 }
 
-.year {
-  font-size: 44px;
-  font-weight: 650;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  min-width: 3.1ch;
-  text-align: center;
-  line-height: 1;
-  text-shadow: 0 1px 12px var(--glow);
+.yearTitle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.schoolYear {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-shadow: 0 1px 8px var(--glow);
 }
 
 .yearArrow,
@@ -658,9 +663,6 @@
   .strip {
     padding: 6px 16px 16px;
     scroll-padding: 0 16px;
-  }
-  .year {
-    font-size: 34px;
   }
   .month {
     width: min(340px, calc(100vw - 48px));
