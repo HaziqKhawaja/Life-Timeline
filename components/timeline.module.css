@@ -967,6 +967,21 @@ button.cornerIcon:hover svg {
   width: 16px;
   height: 16px;
 }
+@media (max-width: 760px) {
+  /* Narrow day cells: smaller badges that wrap beside the day number instead of covering it. */
+  .bigDay .dayBadges {
+    top: 4px;
+    right: 3px;
+    max-width: calc(100% - 30px);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+  .bigDay .dayBadges svg {
+    width: 11px;
+    height: 11px;
+  }
+}
 
 /* >20K-step days: gradient day number (today keeps its filled circle). */
 .miniDay[data-high-steps]:not([data-today]) .miniNum,

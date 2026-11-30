@@ -65,7 +65,7 @@ export default function MonthMini({ layout, today, colorOf, onOpen, onOpenCourse
                 >
                   {day && (
                     <>
-                      <DayBadges markers={markers.get(day)} />
+                      <DayBadges markers={markers.get(day)} single />
                       <span className={s.miniNum}>{Number(day.slice(8))}</span>
                       <span className={s.dots}>
                         {dotTabs(layout.singles.get(day)).map((tab) => (

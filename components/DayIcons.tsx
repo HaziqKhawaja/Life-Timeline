@@ -1,4 +1,4 @@
-import type { DayMarkers } from "@/lib/dayMarkers";
+import { dayIcons, type DayMarkers } from "@/lib/dayMarkers";
 import s from "./timeline.module.css";
 
 const svgProps = {
@@ -93,26 +93,37 @@ export function peopleLabel(people: string[]): string {
   return people.length >= 4 ? `With ${people.length} people: ${people.join(", ")}` : `With ${people.join(", ")}`;
 }
 
+/** The figure for a head count: one person, 2–3, or 4+. */
+function PeopleGlyph({ count }: { count: number }) {
+  return count >= 4 ? <GroupIcon /> : count >= 2 ? <PairIcon /> : <PersonIcon />;
+}
+
 /** Who else was there: one person, 2–3 people, or 4+, each with its own icon. Nothing when solo. */
 export function PeopleIcon({ people }: { people: string[] | undefined }) {
-  const n = people?.length ?? 0;
-  if (!n) return null;
+  if (!people?.length) return null;
   return (
-    <span className={s.peopleIcon} data-count={n >= 4 ? "many" : n >= 2 ? "few" : "one"} title={peopleLabel(people!)} role="img" aria-label={peopleLabel(people!)}>
-      {n >= 4 ? <GroupIcon /> : n >= 2 ? <PairIcon /> : <PersonIcon />}
+    <span className={s.peopleIcon} title={peopleLabel(people)} role="img" aria-label={peopleLabel(people)}>
+      <PeopleGlyph count={people.length} />
     </span>
   );
 }
 
-/** Bike / run / photo badges for the top-right corner of a calendar day. */
-export function DayBadges({ markers }: { markers: DayMarkers | undefined }) {
-  if (!markers || (!markers.bike && !markers.run && !markers.photo)) return null;
-  const label = [markers.bike && "Bike ride", markers.run && "Run", markers.photo && "Photos"].filter(Boolean).join(", ");
+/**
+ * Photo / people / bike / run badges for the top-right corner of a calendar day, in that order.
+ * `single` shows only the most important one (the year view's small cells).
+ */
+export function DayBadges({ markers, single }: { markers: DayMarkers | undefined; single?: boolean }) {
+  const all = dayIcons(markers);
+  if (!all.length) return null;
+  const icons = single ? all.slice(0, 1) : all;
+  const label = icons
+    .map((k) => (k === "photo" ? "Photos" : k === "people" ? peopleLabel(markers!.people!) : k === "bike" ? "Bike ride" : "Run"))
+    .join(" · ");
   return (
     <span className={s.dayBadges} title={label}>
-      {markers.bike && <BikeIcon />}
-      {markers.run && <RunIcon />}
-      {markers.photo && <PhotoIcon />}
+      {icons.map((k) =>
+        k === "photo" ? <PhotoIcon key={k} /> : k === "people" ? <PeopleGlyph key={k} count={markers!.people!.length} /> : k === "bike" ? <BikeIcon key={k} /> : <RunIcon key={k} />,
+      )}
     </span>
   );
 }
