@@ -5,7 +5,7 @@ import { formatDate, formatRange, WEEKDAYS, type MonthLayout, type WeekLayout } 
 import { dayMarkers } from "@/lib/dayMarkers";
 import { mediaUrl } from "@/lib/mediaRef";
 import type { Entry, ISODate, MediaRef } from "@/lib/types";
-import { DayBadges } from "./DayIcons";
+import { DayBadges, PeopleIcon, peopleLabel } from "./DayIcons";
 import { Chevron } from "./Timeline";
 import s from "./timeline.module.css";
 
@@ -176,6 +176,7 @@ export default function MonthModal({ layout, title, today, colorOf, onClose, onN
                     }
                   >
                     {sg.continuesLeft && "‹ "}
+                    <PeopleIcon people={sg.entry.people} />
                     {sg.entry.title}
                   </button>
                 ))}
@@ -239,6 +240,7 @@ function EntryChip({ entry, color, active, onClick }: { entry: Entry; color: str
     <button className={s.chip} data-active={active || undefined} onClick={onClick} style={{ "--c": color } as React.CSSProperties} title={entry.title}>
       <i />
       <span>{entry.title}</span>
+      <PeopleIcon people={entry.people} />
     </button>
   );
 }
@@ -255,6 +257,12 @@ function EntryDetails({ entry, color, onOpenImage }: { entry: Entry; color: stri
         {formatRange(entry)}
         {entry.approximate && <span className={s.muted}> (approximate, written as “{entry.rawDate}”)</span>}
       </p>
+      {entry.people && entry.people.length > 0 && (
+        <p className={s.panelPeople}>
+          <PeopleIcon people={entry.people} />
+          {peopleLabel(entry.people)}
+        </p>
+      )}
       {entry.media && entry.media.length > 0 && (
         <div className={s.thumbs}>
           {entry.media.map((m, i) => (

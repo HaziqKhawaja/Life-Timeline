@@ -56,6 +56,54 @@ export function BookIcon() {
   );
 }
 
+/** One person. */
+function PersonIcon() {
+  return (
+    <svg {...svgProps}>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
+    </svg>
+  );
+}
+
+/** Two people, for 2–3 others. */
+function PairIcon() {
+  return (
+    <svg {...svgProps}>
+      <circle cx="9" cy="8" r="3.25" />
+      <path d="M2.5 20c0-3.4 2.9-5.75 6.5-5.75s6.5 2.35 6.5 5.75" />
+      <path d="M15.5 4.9a3.25 3.25 0 0 1 0 6.2M18 14.6c2.1.8 3.5 2.8 3.5 5.4" />
+    </svg>
+  );
+}
+
+/** A group of three, for 4+ others. */
+function GroupIcon() {
+  return (
+    <svg {...svgProps}>
+      <circle cx="12" cy="7.5" r="3" />
+      <path d="M6.5 20c0-3.1 2.5-5.25 5.5-5.25s5.5 2.15 5.5 5.25" />
+      <path d="M6.3 5.6a2.5 2.5 0 0 0 0 4.8M17.7 5.6a2.5 2.5 0 0 1 0 4.8M1.5 18.5c0-2.3 1.4-4 3.5-4.6M22.5 18.5c0-2.3-1.4-4-3.5-4.6" />
+    </svg>
+  );
+}
+
+/** "With Umesh" / "With Umesh, Sarim" / "With 5 people: …" */
+export function peopleLabel(people: string[]): string {
+  return people.length >= 4 ? `With ${people.length} people: ${people.join(", ")}` : `With ${people.join(", ")}`;
+}
+
+/** Who else was there: one person, 2–3 people, or 4+, each with its own icon. Nothing when solo. */
+export function PeopleIcon({ people }: { people: string[] | undefined }) {
+  const n = people?.length ?? 0;
+  if (!n) return null;
+  return (
+    <span className={s.peopleIcon} data-count={n >= 4 ? "many" : n >= 2 ? "few" : "one"} title={peopleLabel(people!)} role="img" aria-label={peopleLabel(people!)}>
+      {n >= 4 ? <GroupIcon /> : n >= 2 ? <PairIcon /> : <PersonIcon />}
+    </span>
+  );
+}
+
 /** Bike / run / photo badges for the top-right corner of a calendar day. */
 export function DayBadges({ markers }: { markers: DayMarkers | undefined }) {
   if (!markers || (!markers.bike && !markers.run && !markers.photo)) return null;

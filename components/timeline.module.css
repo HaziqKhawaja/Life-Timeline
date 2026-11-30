@@ -730,6 +730,19 @@ button.cornerIcon:hover svg {
   background: var(--c);
 }
 
+.panelPeople {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.panelPeople .peopleIcon {
+  width: 16px;
+  height: 16px;
+  color: var(--fg);
+}
+
 .panelTitle {
   font-size: 20px;
   font-weight: 650;
@@ -769,6 +782,29 @@ button.cornerIcon:hover svg {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+/* ---------- People icon (who else was there) ---------- */
+.peopleIcon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+  vertical-align: -2px;
+}
+.peopleIcon svg {
+  width: 100%;
+  height: 100%;
+}
+.chip .peopleIcon {
+  margin-left: auto;
+}
+.bigBar .peopleIcon {
+  margin-right: 4px;
+  color: inherit;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
 }
 
 /* ---------- Small screens ---------- */
@@ -823,6 +859,9 @@ button.cornerIcon:hover svg {
     font-size: 11px;
   }
   .chip span {
+    display: none;
+  }
+  .chip .peopleIcon {
     display: none;
   }
   .viewToggle {
