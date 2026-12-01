@@ -1,5 +1,5 @@
 import { MONTH_NAMES, WEEKDAYS, type MonthLayout } from "@/lib/calendarLayout";
-import { dayMarkers } from "@/lib/dayMarkers";
+import { dayMarkers, isCrowd } from "@/lib/dayMarkers";
 import type { Entry, ISODate } from "@/lib/types";
 import { BookIcon, DayBadges, SuitcaseIcon } from "./DayIcons";
 import s from "./timeline.module.css";
@@ -62,6 +62,7 @@ export default function MonthMini({ layout, today, colorOf, onOpen, onOpenCourse
                   data-empty={!day || undefined}
                   data-today={day === today || undefined}
                   data-high-steps={(day && markers.get(day)?.highSteps) || undefined}
+                  data-crowd={(day && isCrowd(markers.get(day)?.people)) || undefined}
                 >
                   {day && (
                     <>

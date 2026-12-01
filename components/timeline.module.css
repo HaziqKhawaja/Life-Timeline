@@ -811,6 +811,9 @@ button.cornerIcon:hover svg {
 .bigBar .entryIcons {
   margin-right: 4px;
 }
+.chip .peopleIcon {
+  color: var(--fitness);
+}
 .bigBar .peopleIcon {
   color: inherit;
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
@@ -1123,4 +1126,56 @@ button.cornerIcon:hover svg {
   color: rgb(255 255 255 / 0.8);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Crowds (more than CROWD_SIZE people): a slow golden aura ---------- */
+.miniDay[data-crowd] {
+  background: radial-gradient(circle at 50% 45%, rgb(var(--gold) / 0.32), rgb(var(--gold) / 0.08) 70%);
+  animation: crowdAura 2.8s ease-in-out infinite;
+}
+.chip[data-crowd] {
+  background: linear-gradient(100deg, rgb(var(--gold) / 0.12), rgb(var(--gold) / 0.3) 50%, rgb(var(--gold) / 0.12));
+  background-size: 200% 100%;
+  animation: crowdAura 2.8s ease-in-out infinite, crowdSheen 4s linear infinite;
+}
+.chip[data-crowd]:hover,
+.chip[data-crowd][data-active] {
+  background-color: rgb(var(--gold) / 0.2);
+}
+.bigBar[data-crowd] {
+  animation: crowdAuraBar 2.8s ease-in-out infinite;
+}
+@keyframes crowdAura {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 1px rgb(var(--gold) / 0.45), 0 0 4px 0 rgb(var(--gold) / 0.25);
+  }
+  50% {
+    box-shadow: inset 0 0 0 1px rgb(var(--gold) / 0.8), 0 0 12px 2px rgb(var(--gold) / 0.55);
+  }
+}
+@keyframes crowdAuraBar {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1.5px rgb(var(--gold) / 0.6), 0 0 5px 0 rgb(var(--gold) / 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 1.5px rgb(var(--gold) / 0.95), 0 0 14px 3px rgb(var(--gold) / 0.6);
+  }
+}
+@keyframes crowdSheen {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .miniDay[data-crowd],
+  .chip[data-crowd],
+  .bigBar[data-crowd] {
+    animation: none;
+    box-shadow: inset 0 0 0 1px rgb(var(--gold) / 0.7), 0 0 8px 1px rgb(var(--gold) / 0.4);
+  }
 }

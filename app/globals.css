@@ -15,6 +15,7 @@
   --shadow: 0 6px 20px rgb(28 27 25 / 0.08), 0 1px 3px rgb(28 27 25 / 0.06);
   --shadow-lg: 0 24px 60px rgb(28 27 25 / 0.22);
   --fitness: #2f9e66;
+  --gold: 214 160 30;
   --high-steps: linear-gradient(120deg, #f2600c, #e0457b 50%, #8b3fd9);
   color-scheme: light;
 }
@@ -38,6 +39,7 @@
     --shadow: 0 6px 20px rgb(0 0 0 / 0.35);
     --shadow-lg: 0 24px 60px rgb(0 0 0 / 0.6);
   --fitness: #4cc78a;
+  --gold: 245 196 70;
   --high-steps: linear-gradient(120deg, #ffa04d, #ff6fa3 50%, #b693ff);
     color-scheme: dark;
   }
@@ -60,6 +62,7 @@
   --shadow: 0 6px 20px rgb(0 0 0 / 0.35);
   --shadow-lg: 0 24px 60px rgb(0 0 0 / 0.6);
   --fitness: #4cc78a;
+  --gold: 245 196 70;
   --high-steps: linear-gradient(120deg, #ffa04d, #ff6fa3 50%, #b693ff);
   color-scheme: dark;
 }

@@ -13,6 +13,13 @@ export interface DayMarkers {
   people?: string[];
 }
 
+/** More than this many people makes an event a crowd, which gets a golden glow. */
+export const CROWD_SIZE = 4;
+
+export function isCrowd(people: string[] | undefined): boolean {
+  return (people?.length ?? 0) > CROWD_SIZE;
+}
+
 export type DayIcon = "photo" | "people" | "bike" | "run";
 
 /** The day's icons, most important first: photo, then people, then fitness. */

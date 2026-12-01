@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatDate, formatRange, WEEKDAYS, type MonthLayout, type WeekLayout } from "@/lib/calendarLayout";
-import { dayMarkers } from "@/lib/dayMarkers";
+import { dayMarkers, isCrowd } from "@/lib/dayMarkers";
 import { mediaUrl } from "@/lib/mediaRef";
 import type { Entry, ISODate, MediaRef } from "@/lib/types";
 import { DayBadges, EntryIcons, PeopleIcon, peopleLabel } from "./DayIcons";
@@ -164,6 +164,7 @@ export default function MonthModal({ layout, title, today, colorOf, onClose, onN
                     data-cr={sg.continuesRight || undefined}
                     data-approx={sg.entry.approximate || undefined}
                     data-active={(sel?.kind === "entry" && sel.entry.id === sg.entry.id) || undefined}
+                    data-crowd={isCrowd(sg.entry.people) || undefined}
                     onClick={() => setSel({ kind: "entry", entry: sg.entry })}
                     title={`${sg.entry.title} · ${formatRange(sg.entry)}`}
                     style={
@@ -237,7 +238,7 @@ function weekLabel(w: WeekLayout): string {
 
 function EntryChip({ entry, color, active, onClick }: { entry: Entry; color: string; active?: boolean; onClick: () => void }) {
   return (
-    <button className={s.chip} data-active={active || undefined} onClick={onClick} style={{ "--c": color } as React.CSSProperties} title={entry.title}>
+    <button className={s.chip} data-active={active || undefined} data-crowd={isCrowd(entry.people) || undefined} onClick={onClick} style={{ "--c": color } as React.CSSProperties} title={entry.title}>
       <i />
       <span>{entry.title}</span>
       <EntryIcons entry={entry} />
