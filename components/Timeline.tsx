@@ -11,6 +11,7 @@ import GalleryModal, { monthInYear } from "./GalleryModal";
 import HeaderActions from "./HeaderActions";
 import MonthMini from "./MonthMini";
 import MonthModal from "./MonthModal";
+import NavMenu from "./NavMenu";
 import PeopleFilter from "./PeopleFilter";
 import SearchPanel, { SearchIcon } from "./SearchPanel";
 import SeasonBackdrop from "./SeasonBackdrop";
@@ -23,16 +24,18 @@ import s from "./timeline.module.css";
 interface Props {
   data: TimelineData;
   initialYear: number;
+  /** Entry to open on load (from an Exploration link). */
+  initialEntry?: Entry;
   today: ISODate;
   source: "google" | "mock";
   canLock: boolean;
 }
 
-export default function Timeline({ data, initialYear, today, source, canLock }: Props) {
+export default function Timeline({ data, initialYear, initialEntry, today, source, canLock }: Props) {
   const [year, setYear] = useState(initialYear);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [people, setPeople] = useState<Set<string>>(new Set());
-  const [openMonth, setOpenMonth] = useState<number | null>(null);
+  const [openMonth, setOpenMonth] = useState<number | null>(initialEntry ? Number(initialEntry.start.slice(5, 7)) : null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   // Kept while closed so reopening search shows the last query.
@@ -41,7 +44,11 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
   const [openSemester, setOpenSemester] = useState<Semester | null>(null);
   const closeCourses = useCallback(() => setOpenSemester(null), []);
   // Entry picked in the gallery, pre-selected when its month opens.
-  const [focusEntry, setFocusEntry] = useState<Entry | null>(null);
+  const [focusEntry, setFocusEntry] = useState<Entry | null>(initialEntry ?? null);
+  // Drop ?entry= once it's been used, so a reload shows the normal view.
+  useEffect(() => {
+    if (initialEntry) window.history.replaceState(null, "", "/");
+  }, [initialEntry]);
   // Enlarged month shows one week at a time; kept across months and reopenings.
   const [weekView, setWeekView] = useState(false);
   // Week to land on when week view rolls into the neighbouring month.
@@ -233,6 +240,7 @@ export default function Timeline({ data, initialYear, today, source, canLock }: 
     <div className={s.page}>
       <SeasonBackdrop season={season} />
       <header className={s.header}>
+        <NavMenu season={season} />
         <button
           className={`${s.iconBtn} ${sp.trigger}`}
           onClick={() => setSearchOpen(true)}

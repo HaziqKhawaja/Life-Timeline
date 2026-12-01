@@ -111,5 +111,5 @@ export function formatRange(e: Entry): string {
 }
 
 /** Colors per tab, in tab order. Tuned to read on both light and dark backgrounds. */
-const PALETTE = ["#2f9e66", "#3b6fe0", "#d9480f", "#ae3ec9", "#e8a800", "#0c9fb5", "#e0457b", "#7a8a00"];
+export const PALETTE = ["#2f9e66", "#3b6fe0", "#d9480f", "#ae3ec9", "#e8a800", "#0c9fb5", "#e0457b", "#7a8a00"];
 export const tabColor = (tabs: string[], tab: string) => PALETTE[Math.max(0, tabs.indexOf(tab)) % PALETTE.length];
