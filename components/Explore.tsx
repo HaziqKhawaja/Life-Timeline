@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MONTH_NAMES, tabColor } from "@/lib/calendarLayout";
+import { tabColor } from "@/lib/calendarLayout";
+import { formatRange } from "@/lib/formatDate";
 import type { Season } from "@/lib/season";
-import { MAX_HISTORY, MAX_QUESTION, type ExploreAnswer, type ExploreEntry, type ExploreEvent, type ExploreTurn } from "@/lib/explore/types";
+import { MAX_HISTORY, MAX_QUESTION, type ExploreAnswer, type ExploreEvent, type ExploreTurn } from "@/lib/explore/types";
 import ExploreChart from "./ExploreChart";
 import HeaderActions from "./HeaderActions";
 import NavMenu from "./NavMenu";
@@ -30,14 +31,6 @@ interface Turn {
 }
 
 const LIST_PREVIEW = 8;
-
-/** "Mar 5, 2022", "Apr 28 – May 3, 2023", with "~" for approximate dates. */
-function formatRange(e: ExploreEntry): string {
-  const part = (iso: string, withYear: boolean) => `${MONTH_NAMES[Number(iso.slice(5, 7)) - 1].slice(0, 3)} ${Number(iso.slice(8, 10))}${withYear ? `, ${iso.slice(0, 4)}` : ""}`;
-  const sameYear = e.start.slice(0, 4) === e.end.slice(0, 4);
-  const text = e.start === e.end ? part(e.start, true) : `${part(e.start, !sameYear)} – ${part(e.end, true)}`;
-  return e.approximate ? `~${text}` : text;
-}
 
 /** Renders **bold** spans; everything else is plain text. */
 function RichText({ text }: { text: string }) {

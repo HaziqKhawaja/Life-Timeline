@@ -1,7 +1,7 @@
 import { parseCourses } from "./courses";
 import { FITNESS_TAB, fitnessFallbackTitle, formatActivityText } from "./fitness";
 import { parseDateCell } from "./parseDate";
-import { PEOPLE_HEADER, splitPeople } from "./people";
+import { PEOPLE_HEADER, splitPeople, unifyPeopleSpelling } from "./people";
 import type { DocTab, Entry, TimelineData, UndatedEntry } from "./types";
 
 type Field = { label: string; value: string };
@@ -154,6 +154,8 @@ export function parseDocTabs(rawTabs: DocTab[]): TimelineData {
   entries.sort((a, b) =>
     a.start < b.start ? -1 : a.start > b.start ? 1 : order(a.tab) - order(b.tab),
   );
+
+  unifyPeopleSpelling([...entries, ...undated]);
 
   const uniTab = tabs.find((t) => t.title.toLowerCase() === "uni");
   const semesters = uniTab ? parseCourses(uniTab.blocks) : [];

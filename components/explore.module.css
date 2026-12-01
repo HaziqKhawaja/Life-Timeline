@@ -432,14 +432,21 @@
 }
 .more {
   align-self: flex-start;
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--frost);
+  backdrop-filter: blur(10px);
+  color: var(--fg);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.more:hover {
+  background: var(--hover);
+  border-color: var(--border-strong);
 }
 
 /* ---------- Composer ---------- */

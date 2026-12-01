@@ -22,4 +22,12 @@ describe("splitPeople", () => {
   it("splits on 'and' / '&'", () => {
     expect(splitPeople("Leah and Kyle & Sarim")).toEqual(["Leah", "Kyle", "Sarim"]);
   });
+  it("counts both people in 'X (feat. Y)'", () => {
+    expect(splitPeople("Umar (feat. Omar), Leah")).toEqual(["Umar", "Omar", "Leah"]);
+    expect(splitPeople("Scooter (Sornali)")).toEqual(["Scooter (Sornali)"]);
+  });
+  it("resolves aliases", () => {
+    expect(splitPeople("Hassan Baig, Leah")).toEqual(["Hassan", "Leah"]);
+    expect(splitPeople("hassan baig, Hassan")).toEqual(["Hassan"]);
+  });
 });
