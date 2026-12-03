@@ -45,10 +45,6 @@ export default function Timeline({ data, initialYear, initialEntry, today, sourc
   const closeCourses = useCallback(() => setOpenSemester(null), []);
   // Entry picked in the gallery, pre-selected when its month opens.
   const [focusEntry, setFocusEntry] = useState<Entry | null>(initialEntry ?? null);
-  // Drop ?entry= once it's been used, so a reload shows the normal view.
-  useEffect(() => {
-    if (initialEntry) window.history.replaceState(null, "", "/");
-  }, [initialEntry]);
   // Enlarged month shows one week at a time; kept across months and reopenings.
   const [weekView, setWeekView] = useState(false);
   // Week to land on when week view rolls into the neighbouring month.
@@ -218,8 +214,16 @@ export default function Timeline({ data, initialYear, initialEntry, today, sourc
     return () => window.removeEventListener("keydown", onKey);
   }, [openMonth, galleryOpen, openSemester, searchOpen]);
 
-  // Search ignores the filters, so make sure the picked entry is visible before opening its month.
-  const openFromSearch = (entry: Entry) => {
+  const toggleTab = (tab: string) =>
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (next.has(tab)) next.delete(tab);
+      else next.add(tab);
+      return next;
+    });
+
+  // Search and ?entry= links ignore the filters, so make sure the entry is visible before opening its month.
+  const openEntry = (entry: Entry) => {
     setSearchOpen(false);
     if (hidden.has(entry.tab)) toggleTab(entry.tab);
     if (!withPeople(entry)) setPeople(new Set());
@@ -228,13 +232,17 @@ export default function Timeline({ data, initialYear, initialEntry, today, sourc
     setOpenMonth(Number(entry.start.slice(5, 7)));
   };
 
-  const toggleTab = (tab: string) =>
-    setHidden((prev) => {
-      const next = new Set(prev);
-      if (next.has(tab)) next.delete(tab);
-      else next.add(tab);
-      return next;
-    });
+  // ?entry=<id> (links from Exploration and Profiles). With cacheComponents this page stays mounted
+  // in the background, so a later link arrives as a new prop rather than a fresh mount: open it here,
+  // not just in the initial state. Then drop ?entry= so a reload shows the normal view.
+  const [linkedEntry, setLinkedEntry] = useState(initialEntry);
+  if (initialEntry !== linkedEntry) {
+    setLinkedEntry(initialEntry);
+    if (initialEntry) openEntry(initialEntry);
+  }
+  useEffect(() => {
+    if (initialEntry) window.history.replaceState(null, "", "/");
+  }, [initialEntry]);
 
   return (
     <div className={s.page}>
@@ -345,7 +353,7 @@ export default function Timeline({ data, initialYear, initialEntry, today, sourc
           onQueryChange={setSearchQuery}
           colorOf={colorOf}
           onClose={closeSearch}
-          onPick={openFromSearch}
+          onPick={openEntry}
         />
       )}
 
