@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatDate, formatRange, WEEKDAYS, type MonthLayout, type WeekLayout } from "@/lib/calendarLayout";
+import { formatDate, formatRange, isSubtleBar, WEEKDAYS, type MonthLayout, type WeekLayout } from "@/lib/calendarLayout";
 import { dayMarkers, isCrowd } from "@/lib/dayMarkers";
 import { mediaUrl } from "@/lib/mediaRef";
 import type { Entry, ISODate, MediaRef } from "@/lib/types";
@@ -163,6 +163,7 @@ export default function MonthModal({ layout, title, today, colorOf, onClose, onN
                     data-cl={sg.continuesLeft || undefined}
                     data-cr={sg.continuesRight || undefined}
                     data-approx={sg.entry.approximate || undefined}
+                    data-subtle={isSubtleBar(sg.entry) || undefined}
                     data-active={(sel?.kind === "entry" && sel.entry.id === sg.entry.id) || undefined}
                     data-crowd={isCrowd(sg.entry.people) || undefined}
                     onClick={() => setSel({ kind: "entry", entry: sg.entry })}

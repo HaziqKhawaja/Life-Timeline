@@ -450,6 +450,16 @@ button.cornerIcon:hover svg {
 .bigBar[data-approx] {
   background: repeating-linear-gradient(-45deg, var(--c) 0 5px, color-mix(in srgb, var(--c) 55%, transparent) 5px 8px);
 }
+.miniBar[data-subtle] {
+  background: color-mix(in srgb, var(--c) 42%, var(--surface));
+}
+.miniBar[data-subtle][data-approx] {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--c) 45%, var(--surface)) 0 5px,
+    color-mix(in srgb, var(--c) 22%, var(--surface)) 5px 8px
+  );
+}
 
 /* ---------- Footer / undated ---------- */
 .footer {
@@ -746,10 +756,34 @@ button.cornerIcon:hover svg {
   text-overflow: ellipsis;
   text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
   cursor: pointer;
-  transition: filter 0.15s;
+  transition: filter 0.15s, background 0.15s;
 }
 .bigBar:hover {
   filter: brightness(1.08);
+}
+.bigBar[data-subtle] {
+  background: color-mix(in srgb, var(--c) 18%, var(--surface));
+  color: color-mix(in srgb, var(--c) 68%, var(--fg));
+  font-weight: 550;
+  text-shadow: none;
+}
+.bigBar[data-subtle]:hover {
+  filter: none;
+  background: color-mix(in srgb, var(--c) 28%, var(--surface));
+}
+.bigBar[data-subtle][data-approx] {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--c) 22%, var(--surface)) 0 5px,
+    color-mix(in srgb, var(--c) 11%, var(--surface)) 5px 8px
+  );
+}
+.bigBar[data-subtle][data-approx]:hover {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--c) 32%, var(--surface)) 0 5px,
+    color-mix(in srgb, var(--c) 18%, var(--surface)) 5px 8px
+  );
 }
 .bigBar[data-active] {
   outline: 2px solid var(--fg);
@@ -909,6 +943,9 @@ button.cornerIcon:hover svg {
 .bigBar .peopleIcon {
   color: inherit;
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
+}
+.bigBar[data-subtle] .peopleIcon {
+  filter: none;
 }
 
 /* ---------- Small screens ---------- */

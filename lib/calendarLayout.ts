@@ -35,6 +35,9 @@ export interface MonthLayout {
 
 export const isRange = (e: Entry) => e.start !== e.end;
 
+/** Multi-day anime entries use a softer, lower-contrast bar so long watch spans don't overpower the calendar. */
+export const isSubtleBar = (e: Entry) => isRange(e) && /\banimes?\b/i.test(e.tab);
+
 /**
  * Lay out a month: Sunday-first week grid, multi-day entries as bars with
  * lanes that stay consistent across weeks, single-day entries bucketed by date.

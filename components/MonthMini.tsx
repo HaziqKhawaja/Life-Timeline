@@ -1,4 +1,4 @@
-import { MONTH_NAMES, WEEKDAYS, type MonthLayout } from "@/lib/calendarLayout";
+import { isSubtleBar, MONTH_NAMES, WEEKDAYS, type MonthLayout } from "@/lib/calendarLayout";
 import { dayMarkers, isCrowd } from "@/lib/dayMarkers";
 import type { Entry, ISODate } from "@/lib/types";
 import { BookIcon, DayBadges, SuitcaseIcon } from "./DayIcons";
@@ -86,6 +86,7 @@ export default function MonthMini({ layout, today, colorOf, onOpen, onOpenCourse
                     data-cl={sg.continuesLeft || undefined}
                     data-cr={sg.continuesRight || undefined}
                     data-approx={sg.entry.approximate || undefined}
+                    data-subtle={isSubtleBar(sg.entry) || undefined}
                     style={
                       {
                         "--c": colorOf(sg.entry.tab),
