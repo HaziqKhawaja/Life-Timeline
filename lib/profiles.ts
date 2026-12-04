@@ -8,10 +8,11 @@ import { runQuery } from "./explore/query";
 import type { ChartData } from "./explore/types";
 import { splitPeople } from "./people";
 import { fold } from "./search";
+import { UNCATEGORIZED } from "./subcategories";
 import type { Entry, ISODate, Term, TimelineData } from "./types";
 
 /** Just enough of an Entry for a profile: listing, linking and counting. */
-export type ProfileEntry = Pick<Entry, "id" | "title" | "tab" | "start" | "end" | "approximate" | "category" | "people">;
+export type ProfileEntry = Pick<Entry, "id" | "title" | "tab" | "start" | "end" | "approximate" | "category" | "subcategories" | "people">;
 
 export interface ProfileCourse {
   year: number;
@@ -153,7 +154,7 @@ export function profileData(data: TimelineData, slug: string): ProfileData | und
   const slugs = slugMap(people.map((p) => p.name));
   const person = people.find((p) => slugs.get(p.name) === slug);
   if (!person) return undefined;
-  const entries = person.entries.map(({ id, title, tab, start, end, approximate, category, people }) => ({
+  const entries = person.entries.map(({ id, title, tab, start, end, approximate, category, subcategories, people }) => ({
     id,
     title,
     tab,
@@ -161,6 +162,7 @@ export function profileData(data: TimelineData, slug: string): ProfileData | und
     end,
     approximate,
     ...(category && { category }),
+    ...(subcategories && { subcategories }),
     ...(people && { people }),
   }));
   return {
@@ -226,7 +228,7 @@ export function profileStats(p: ProfileData, year: number | null): ProfileStats 
     trend: query(year === null ? "year" : "month", "tab"),
     byTab: query("tab", "none"),
     byCategory: query("category", "tab"),
-    hasCategories: inRange.some((e) => e.category?.trim()),
+    hasCategories: inRange.some((e) => e.subcategories?.some((c) => c !== UNCATEGORIZED) || (!e.subcategories && e.category?.trim())),
     companions: [...shared]
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([name, count]) => ({ name, count, slug: p.slugs[name] })),

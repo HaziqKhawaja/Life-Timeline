@@ -272,6 +272,18 @@ function EntryDetails({ entry, color, onOpenImage }: { entry: Entry; color: stri
         </div>
       )}
       <dl className={s.fields}>
+        {entry.subcategories && entry.subcategories.length > 0 && (
+          <div>
+            <dt>Category</dt>
+            <dd className={s.catChips}>
+              {entry.subcategories.map((sub) => (
+                <span key={sub} className={s.catChip} style={{ "--c": color } as React.CSSProperties}>
+                  {sub}
+                </span>
+              ))}
+            </dd>
+          </div>
+        )}
         {entry.fields.map((f, i) => (
           <div key={i}>
             <dt>{f.label}</dt>

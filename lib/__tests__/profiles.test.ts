@@ -28,6 +28,7 @@ const data: TimelineData = {
   ],
   undated: [],
   semesters: [{ year: 2021, term: "Fall", courses: [{ name: "CPSC 231", with: "Sarim, Henry" }] }],
+  subcategories: {},
 };
 
 describe("personSlug", () => {
@@ -102,6 +103,27 @@ describe("profileStats", () => {
     expect(st.events).toBe(0);
     expect(st.longestGap).toBeUndefined();
     expect(st.courses).toHaveLength(1);
+  });
+
+  it("groups byCategory using subcategories instead of raw category notes", () => {
+    const d: TimelineData = {
+      tabs: ["Uni", "Fitness"],
+      entries: [
+        entry("Uni", "2026-09-06", "2026-09-06", ["Umesh"], { category: "Food & BK Hangout/, Great ramen", subcategories: ["Food", "BK Hangout"] }),
+        entry("Uni", "2026-09-07", "2026-09-07", ["Umesh"], { category: "BK Hangout/, Codenames", subcategories: ["BK Hangout"] }),
+        entry("Fitness", "2026-09-08", "2026-09-08", ["Umesh"], { category: "Run/, 2k in 6:06 min/km", subcategories: ["Run"] }),
+      ],
+      undated: [],
+      semesters: [],
+      subcategories: { Uni: ["BK Hangout", "Food"], Fitness: ["Run"] },
+    };
+    const st = profileStats(profileData(d, "umesh")!, null);
+    expect(st.hasCategories).toBe(true);
+    expect(st.byCategory.groups.map((g) => [g.key, g.value])).toEqual([
+      ["BK Hangout", 2],
+      ["Food", 1],
+      ["Run", 1],
+    ]);
   });
 });
 

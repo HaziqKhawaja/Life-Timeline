@@ -53,12 +53,12 @@ const anime: DocBlock[] = [
 ];
 
 // ---------- Uni ----------
-const UNI_HEADER = ["Name/Location(s)", "People", "Date", "Notes"];
+const UNI_HEADER = ["Name/Location(s)", "People", "Date", "Category/Notes"];
 const uniFiller = (() => {
   const r = rng(7);
   const places = ["Jollibee", "Library study session", "D6 Tabletop Cafe", "Mac Hall", "Volleyball drop-in", "Ramen night", "Board games", "Midterm cram"];
   const people = ["Umesh, Sarim", "Ali, Saksham", "Asad", "Sarim, Hassan", "Leah", "Umesh, Sarim, Asad"];
-  const notes = ["", "", "", "Codenames rematch", "Lost at Catan again", "Great ramen"];
+  const notes = ["", "", "Food", "BK Hangout/, Codenames rematch", "BK Hangout/, Lost at Catan again", "Food & BK Hangout/, Great ramen"];
   const rows: string[][] = [];
   for (let m = 9; m <= 11; m++) {
     for (let d = 8; d <= 28; d += 1 + Math.floor(r() * 4)) {
@@ -86,13 +86,20 @@ const uni: DocBlock[] = [
     "CPSC 571 with Janet",
     "MUSI 307",
     "EVENTS",
+    "Category list:",
+    "BK Hangout",
+    "Food",
+    "Career",
+    "Shopping",
+    "Movie",
   ].map(coursePara),
   ...yearTable(2026, UNI_HEADER, [
     ["First Day Uni", "Sahib => Leah => Sarim, Hassan", "Sept 1 2026", "Won Mac Hall $10 voucher"],
     ["Devil Judge Episode", "Ali, Saksham", "Sept 4 2026", ""],
     ["Devil Judge Episode", "Ali, Saksham", "Sept 5 2026", ""],
-    ["D6 Tabletop Cafe", "Umesh, Sarim, Asad", "Sept 6 2026", "Started the Codenames Saga"],
-    ["Jollibee", "Umesh, Sarim", "Sept 6 2026", ""],
+    ["D6 Tabletop Cafe", "Umesh, Sarim, Asad", "Sept 6 2026", "BK Hangout/, Started the Codenames Saga"],
+    ["Jollibee", "Umesh, Sarim", "Sept 6 2026", "Food & BK Hangout"],
+    ["Costco", "Mom", "Sept 8 2026", "Shopping"],
     ["Fall Reading Week", "", "Oct 12 2026 - Oct 16 2026", ""],
     ...uniFiller,
   ]),
@@ -138,8 +145,27 @@ const walking: DocBlock[] = withMockPhotos([
   ...yearTable(2026, WALK_HEADER, walkingYear(2026, 19, 4, 10)),
 ], 5, 3, 0.15);
 
+// ---------- Gaming ----------
+const GAME_HEADER = ["Game", "People", "Date"];
+const gaming: DocBlock[] = [
+  ...["Csgo", "Valorant", "Muck", "EVENTS"].map(coursePara),
+  ...yearTable(2020, GAME_HEADER, [
+    ["CSGO", "Ammar", "December 17, 2020"],
+    ["Valorant", "Ammar, Rafee", "December 20, 2020"],
+    ["Brawlhalla", "Ammar, Abhay", "December 25, 2020"],
+  ]),
+  ...yearTable(2026, GAME_HEADER, [
+    ["Codenames", "Umesh, Sarim(?), Saksham(?)", "Sept 7 2026"],
+    ["Codenames", "Saksham, Sarim, Aghilan", "Sept 10 2026"],
+    ["Muck", "Umar, Aghilan, Ali, Sarim", "Sept 18 2026"],
+    ["Muck", "Ali, Saksham(?)", "Sept 19 2026"],
+    ["CS2", "Umesh, Sahib, Umar, Sarim", "Sept 30 2026"],
+  ]),
+];
+
 export const mockTabs: DocTab[] = [
   { title: "Walking Seasons", blocks: walking },
   { title: "Uni", blocks: uni },
   { title: "Animes Watched", blocks: anime },
+  { title: "Gaming Timeline", blocks: gaming },
 ];

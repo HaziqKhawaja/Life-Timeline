@@ -41,6 +41,7 @@ const data: TimelineData = {
   ],
   undated: [],
   semesters: [],
+  subcategories: {},
 };
 
 const run = (question = "How many gaming events was Sarim at from 2022-2024?") => {

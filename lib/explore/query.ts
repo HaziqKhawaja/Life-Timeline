@@ -237,7 +237,7 @@ export function runQuery(entries: Entry[], tabs: string[], input: QueryInput): Q
   let missingPeople = 0;
   const keysFor = (dim: "tab" | "person" | "category" | "none", e: Entry): string[] => {
     if (dim === "tab") return [e.tab];
-    if (dim === "category") return [e.category?.trim() || UNCATEGORIZED];
+    if (dim === "category") return e.subcategories?.length ? e.subcategories : [e.category?.trim() || UNCATEGORIZED];
     if (dim === "person") {
       const people = (e.people ?? []).filter((p) => !wantedPeople || wantedPeople.has(p));
       if (!people.length) missingPeople++;
@@ -365,7 +365,7 @@ export function describeTimeline(data: TimelineData): TimelineOverview {
       firstYear: years.length ? Math.min(...years) : undefined,
       lastYear: years.length ? Math.max(...years) : undefined,
       columns: count(rows.flatMap((e) => e.fields.map((f) => f.label))).map(([label]) => label),
-      categories: count(rows.flatMap((e) => (e.category ? [e.category.trim()] : [])))
+      categories: count(rows.flatMap((e) => (e.subcategories?.length ? e.subcategories : e.category ? [e.category.trim()] : [])))
         .slice(0, 20)
         .map(([c, entries]) => ({ name: c, entries })),
     };

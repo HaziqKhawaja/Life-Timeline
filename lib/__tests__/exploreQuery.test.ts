@@ -123,7 +123,7 @@ describe("parseQueryInput", () => {
 
 describe("describeTimeline", () => {
   it("summarizes tabs, columns, categories and people", () => {
-    const data: TimelineData = { tabs, entries, undated: [], semesters: [] };
+    const data: TimelineData = { tabs, entries, undated: [], semesters: [], subcategories: {} };
     const o = describeTimeline(data);
     const gaming = o.tabs.find((t) => t.name === "Gaming")!;
     expect(gaming).toMatchObject({ entries: 6, firstYear: 2021, lastYear: 2025 });

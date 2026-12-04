@@ -8,7 +8,8 @@ export const HIGH_STEPS = 20_000;
 
 /** Biking words, or a Strava "Ride:" segment (Strava calls bike rides "Ride"). */
 const BIKE = /\b(bik(e|es|ed|ing)|cycl(e|ed|ing)|bicycl\w*)\b|(^|\|)\s*ride:/im;
-const RUN = /\b(run|runs|running)\b/i;
+/** Running words, or a running pace like "5:27/km" / "6:06 min/km". */
+const RUN = /\b(run|runs|running)\b|\b\d+:\d{2}\s*(min)?\/km\b/i;
 const STEPS = /(\d[\d,.]*)\s*(k?)\s*steps?\b/i;
 
 export const mentionsBike = (text: string) => BIKE.test(text);

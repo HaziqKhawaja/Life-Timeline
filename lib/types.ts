@@ -45,6 +45,8 @@ export interface Entry {
   fields: { label: string; value: string }[];
   /** Images anywhere in the row. */
   media?: MediaRef[];
+  /** Filter subcategories within the tab (Fitness activity, Uni category, game). Omitted for tabs without them. */
+  subcategories?: string[];
 }
 
 export interface UndatedEntry {
@@ -78,4 +80,6 @@ export interface TimelineData {
   undated: UndatedEntry[];
   /** Courses from the Uni tab, one per semester that had any. */
   semesters: Semester[];
+  /** Subcategories of each tab that has them, in display order. */
+  subcategories: Record<string, string[]>;
 }

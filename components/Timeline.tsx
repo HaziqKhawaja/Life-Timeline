@@ -15,6 +15,7 @@ import NavMenu from "./NavMenu";
 import PeopleFilter from "./PeopleFilter";
 import SearchPanel, { SearchIcon } from "./SearchPanel";
 import SeasonBackdrop from "./SeasonBackdrop";
+import TabChip from "./TabChip";
 import UndatedList from "./UndatedList";
 import YearPicker from "./YearPicker";
 import g from "./gallery.module.css";
@@ -34,6 +35,8 @@ interface Props {
 export default function Timeline({ data, initialYear, initialEntry, today, source, canLock }: Props) {
   const [year, setYear] = useState(initialYear);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  // Selected subcategories per tab (empty means all shown, like the People filter).
+  const [selectedSubs, setSelectedSubs] = useState<Map<string, Set<string>>>(new Map());
   const [people, setPeople] = useState<Set<string>>(new Set());
   const [openMonth, setOpenMonth] = useState<number | null>(initialEntry ? Number(initialEntry.start.slice(5, 7)) : null);
   const [galleryOpen, setGalleryOpen] = useState(false);
@@ -108,7 +111,17 @@ export default function Timeline({ data, initialYear, initialEntry, today, sourc
     [people],
   );
   const byPeople = useMemo(() => data.entries.filter(withPeople), [data.entries, withPeople]);
-  const visible = useMemo(() => byPeople.filter((e) => !hidden.has(e.tab)), [byPeople, hidden]);
+  const matchesSub = useCallback(
+    (e: Entry) => {
+      const sel = selectedSubs.get(e.tab);
+      return !sel?.size || !e.subcategories || e.subcategories.some((sub) => sel.has(sub));
+    },
+    [selectedSubs],
+  );
+  const visible = useMemo(
+    () => byPeople.filter((e) => !hidden.has(e.tab) && matchesSub(e)),
+    [byPeople, hidden, matchesSub],
+  );
   const undated = useMemo(() => data.undated.filter(withPeople), [data.undated, withPeople]);
 
   const yearStart = `${year}-01-01`;
@@ -116,10 +129,29 @@ export default function Timeline({ data, initialYear, initialEntry, today, sourc
   const countsByTab = useMemo(() => {
     const counts = new Map<string, number>();
     for (const e of byPeople) {
-      if (e.start <= yearEnd && e.end >= yearStart) counts.set(e.tab, (counts.get(e.tab) ?? 0) + 1);
+      if (e.start <= yearEnd && e.end >= yearStart && matchesSub(e)) {
+        counts.set(e.tab, (counts.get(e.tab) ?? 0) + 1);
+      }
     }
     return counts;
-  }, [byPeople, yearStart, yearEnd]);
+  }, [byPeople, yearStart, yearEnd, matchesSub]);
+
+  // Subcategories with events this year, per tab, in display order with counts.
+  const subsByTab = useMemo(() => {
+    const counts = new Map<string, Map<string, number>>();
+    for (const e of byPeople) {
+      if (!e.subcategories || e.start > yearEnd || e.end < yearStart) continue;
+      const tabCounts = counts.get(e.tab) ?? new Map<string, number>();
+      for (const sub of e.subcategories) tabCounts.set(sub, (tabCounts.get(sub) ?? 0) + 1);
+      counts.set(e.tab, tabCounts);
+    }
+    const out = new Map<string, { name: string; count: number }[]>();
+    for (const [tab, order] of Object.entries(data.subcategories)) {
+      const tabCounts = counts.get(tab);
+      out.set(tab, order.flatMap((name) => (tabCounts?.get(name) ? [{ name, count: tabCounts.get(name)! }] : [])));
+    }
+    return out;
+  }, [byPeople, data.subcategories, yearStart, yearEnd]);
 
   // Everyone with an event this year (any tab), most frequent first.
   const peopleOptions = useMemo(() => {
@@ -222,10 +254,49 @@ export default function Timeline({ data, initialYear, initialEntry, today, sourc
       return next;
     });
 
+  const setTabSubs = (tab: string, subs: Set<string>) =>
+    setSelectedSubs((prev) => {
+      const next = new Map(prev);
+      if (subs.size) next.set(tab, subs);
+      else next.delete(tab);
+      return next;
+    });
+
+  const showTab = (tab: string) => {
+    setHidden((prev) => {
+      const next = new Set(prev);
+      next.delete(tab);
+      return next;
+    });
+    setTabSubs(tab, new Set());
+  };
+
+  // Chip with subcategories: unfiltered & on → off; off or filtered → all on.
+  const toggleSubTab = (tab: string) => {
+    if (!hidden.has(tab) && !selectedSubs.get(tab)?.size) {
+      toggleTab(tab);
+      setTabSubs(tab, new Set());
+    } else showTab(tab);
+  };
+
+  // Selecting subcategories narrows the tab; ticking one while the tab is off turns it on for just that subcategory.
+  const toggleSub = (tab: string, sub: string) => {
+    if (hidden.has(tab)) {
+      showTab(tab);
+      setTabSubs(tab, new Set([sub]));
+      return;
+    }
+    const next = new Set(selectedSubs.get(tab));
+    if (next.has(sub)) next.delete(sub);
+    else next.add(sub);
+    setTabSubs(tab, next);
+  };
+
   // Search and ?entry= links ignore the filters, so make sure the entry is visible before opening its month.
   const openEntry = (entry: Entry) => {
     setSearchOpen(false);
     if (hidden.has(entry.tab)) toggleTab(entry.tab);
+    if (!matchesSub(entry)) setTabSubs(entry.tab, new Set());
     if (!withPeople(entry)) setPeople(new Set());
     setYear(Number(entry.start.slice(0, 4)));
     setFocusEntry(entry);
@@ -273,6 +344,22 @@ export default function Timeline({ data, initialYear, initialEntry, today, sourc
         <div className={s.legend} role="group" aria-label="Show or hide tabs">
           {data.tabs.map((tab) => {
             const off = hidden.has(tab);
+            if (data.subcategories[tab]) {
+              return (
+                <TabChip
+                  key={tab}
+                  tab={tab}
+                  color={colorOf(tab)}
+                  count={countsByTab.get(tab) ?? 0}
+                  subs={subsByTab.get(tab) ?? []}
+                  off={off}
+                  selectedSubs={selectedSubs.get(tab) ?? NO_SUBS}
+                  onToggleTab={() => toggleSubTab(tab)}
+                  onToggleSub={(sub) => toggleSub(tab, sub)}
+                  onShowAll={() => showTab(tab)}
+                />
+              );
+            }
             return (
               <button
                 key={tab}
@@ -393,6 +480,8 @@ export default function Timeline({ data, initialYear, initialEntry, today, sourc
     </div>
   );
 }
+
+const NO_SUBS: ReadonlySet<string> = new Set();
 
 export function Chevron({ dir }: { dir: "left" | "right" }) {
   return (
