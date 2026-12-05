@@ -268,7 +268,7 @@ function EntryDetails({ entry, color, onOpenImage }: { entry: Entry; color: stri
       {entry.media && entry.media.length > 0 && (
         <div className={s.thumbs}>
           {entry.media.map((m, i) => (
-            <Thumb key={mediaUrl(m)} src={mediaUrl(m)} index={i} total={entry.media!.length} onClick={() => onOpenImage(i)} />
+            <Thumb key={mediaUrl(m)} src={mediaUrl(m, { thumb: true })} index={i} total={entry.media!.length} onClick={() => onOpenImage(i)} />
           ))}
         </div>
       )}

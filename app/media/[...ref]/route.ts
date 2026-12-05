@@ -1,5 +1,5 @@
 import { getDocImageUris } from "@/lib/docImages";
-import { fetchDriveImage, googleConfigured } from "@/lib/googleDoc";
+import { DRIVE_IMAGE_SIZE, DRIVE_THUMB_SIZE, fetchDriveImage, googleConfigured } from "@/lib/googleDoc";
 
 /**
  * Serves an entry's image from the private doc, behind the password gate (proxy.ts).
@@ -12,7 +12,7 @@ const CACHE = "private, max-age=86400, immutable";
 
 const notFound = () => new Response("Image not found", { status: 404, headers: { "Cache-Control": "private, max-age=60" } });
 
-export async function GET(_req: Request, ctx: RouteContext<"/media/[...ref]">) {
+export async function GET(req: Request, ctx: RouteContext<"/media/[...ref]">) {
   const [kind, ...rest] = (await ctx.params).ref;
 
   if (kind === "mock" && rest.length === 1) return mockImage(rest[0]);
@@ -28,7 +28,8 @@ export async function GET(_req: Request, ctx: RouteContext<"/media/[...ref]">) {
   }
 
   if (kind === "drive" && rest.length === 1) {
-    const img = await fetchDriveImage(rest[0]);
+    const size = new URL(req.url).searchParams.get("size") === "thumb" ? DRIVE_THUMB_SIZE : DRIVE_IMAGE_SIZE;
+    const img = await fetchDriveImage(rest[0], size);
     if (!img) return notFound();
     return new Response(img.bytes, { headers: { "Content-Type": img.type, "Cache-Control": CACHE } });
   }

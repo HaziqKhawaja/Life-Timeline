@@ -165,15 +165,24 @@ export default function Timeline({ data, initialYear, initialEntry, today, sourc
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   }, [data.entries, yearStart, yearEnd]);
 
+  // Visible entries touching the selected year, filtered once before laying out the 12 months.
+  const visibleInYear = useMemo(
+    () => visible.filter((e) => e.start <= yearEnd && e.end >= yearStart),
+    [visible, yearStart, yearEnd],
+  );
+
   // Entries with images this year, respecting the tab and people filters.
   const galleryEntries = useMemo(
-    () => visible.filter((e) => e.media?.length && e.start <= yearEnd && e.end >= yearStart),
-    [visible, yearStart, yearEnd],
+    () => visibleInYear.filter((e) => e.media?.length),
+    [visibleInYear],
   );
   const photoCount = galleryEntries.reduce((n, e) => n + e.media!.length, 0);
   const closeGallery = useCallback(() => setGalleryOpen(false), []);
 
-  const months = useMemo(() => Array.from({ length: 12 }, (_, i) => layoutMonth(year, i + 1, visible)), [year, visible]);
+  const months = useMemo(
+    () => Array.from({ length: 12 }, (_, i) => layoutMonth(year, i + 1, visibleInYear)),
+    [year, visibleInYear],
+  );
   const colorOf = useCallback((tab: string) => tabColor(data.tabs, tab), [data.tabs]);
 
   // On year change, jump to the current month when viewing this year, else to January.
@@ -393,8 +402,9 @@ export default function Timeline({ data, initialYear, initialEntry, today, sourc
                 layout={m}
                 today={today}
                 colorOf={colorOf}
-                onOpen={() => setOpenMonth(m.month)}
-                onOpenCourses={semester && (() => setOpenSemester(semester))}
+                onOpen={setOpenMonth}
+                semester={semester}
+                onOpenCourses={setOpenSemester}
               />
             );
           })}

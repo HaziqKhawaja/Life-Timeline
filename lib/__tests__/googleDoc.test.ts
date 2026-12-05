@@ -242,6 +242,9 @@ describe("images", () => {
       ["Plain", 0],
     ]);
     expect(mediaUrl(entries[0].media![0])).toBe("/media/doc/t.1/kix.a");
+    expect(mediaUrl(entries[1].media![0])).toBe(`/media/drive/${ID}`);
+    expect(mediaUrl(entries[1].media![0], { thumb: true })).toBe(`/media/drive/${ID}?size=thumb`);
+    expect(mediaUrl(entries[0].media![0], { thumb: true })).toBe("/media/doc/t.1/kix.a");
   });
 
   it("maps image object IDs to download URLs", () => {

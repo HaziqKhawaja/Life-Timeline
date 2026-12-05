@@ -18,7 +18,20 @@ export const queryTerms = (q: string) => fold(q).split(/\s+/).filter(Boolean);
 
 type Searchable = Pick<Entry, "tab" | "title" | "people" | "fields">;
 
-function matchRow(row: Searchable, terms: string[]): { ok: boolean; match?: FieldMatch } {
+interface IndexedRow {
+  title: string;
+  others: FieldMatch[];
+  folded: string[];
+  /** All folded fields joined with NUL for a fast negative check before scanning fields. */
+  all: string;
+}
+
+export interface SearchIndex {
+  entries: { entry: Entry; indexed: IndexedRow }[];
+  undated: { entry: UndatedEntry; indexed: IndexedRow }[];
+}
+
+function indexRow(row: Searchable): IndexedRow {
   const title = fold(row.title);
   // Title first, then the doc tab (acts as a category), people, then every column as written.
   const others: FieldMatch[] = [
@@ -27,14 +40,50 @@ function matchRow(row: Searchable, terms: string[]): { ok: boolean; match?: Fiel
     ...row.fields.filter((f) => f.value !== row.title),
   ];
   const folded = others.map((f) => fold(f.value));
+  const all = `${title}\0${folded.join("\0")}`;
+  return { title, others, folded, all };
+}
+
+function matchIndexed(row: IndexedRow, terms: string[]): { ok: boolean; match?: FieldMatch } {
+  for (const t of terms) {
+    if (!row.all.includes(t)) return { ok: false };
+  }
   let match: FieldMatch | undefined;
   for (const t of terms) {
-    if (title.includes(t)) continue;
-    const i = folded.findIndex((v) => v.includes(t));
+    if (row.title.includes(t)) continue;
+    const i = row.folded.findIndex((v) => v.includes(t));
     if (i < 0) return { ok: false };
-    match ??= others[i];
+    match ??= row.others[i];
   }
   return { ok: true, match };
+}
+
+/**
+ * Precomputes accent-folded search text and sorts dated entries newest-first once,
+ * so live typing doesn't re-normalize or re-sort on every keystroke.
+ */
+export function createSearchIndex(entries: Entry[], undated: UndatedEntry[]): SearchIndex {
+  const sorted = [...entries].sort((a, b) => b.start.localeCompare(a.start) || a.title.localeCompare(b.title));
+  return {
+    entries: sorted.map((entry) => ({ entry, indexed: indexRow(entry) })),
+    undated: undated.map((entry) => ({ entry, indexed: indexRow(entry) })),
+  };
+}
+
+/** Searches a precomputed index built with `createSearchIndex`. */
+export function searchIndex(index: SearchIndex, query: string): SearchHit[] {
+  const terms = queryTerms(query);
+  if (terms.length === 0) return [];
+  const hits: SearchHit[] = [];
+  for (const { entry, indexed } of index.entries) {
+    const r = matchIndexed(indexed, terms);
+    if (r.ok) hits.push({ kind: "entry", entry, match: r.match });
+  }
+  for (const { entry, indexed } of index.undated) {
+    const r = matchIndexed(indexed, terms);
+    if (r.ok) hits.push({ kind: "undated", entry, match: r.match });
+  }
+  return hits;
 }
 
 /**
@@ -42,19 +91,8 @@ function matchRow(row: Searchable, terms: string[]): { ok: boolean; match?: Fiel
  * Dated hits come newest first; undated rows follow in document order.
  */
 export function search(entries: Entry[], undated: UndatedEntry[], query: string): SearchHit[] {
-  const terms = queryTerms(query);
-  if (terms.length === 0) return [];
-  const hits: SearchHit[] = [];
-  for (const entry of entries) {
-    const r = matchRow(entry, terms);
-    if (r.ok) hits.push({ kind: "entry", entry, match: r.match });
-  }
-  hits.sort((a, b) => (b.entry as Entry).start.localeCompare((a.entry as Entry).start) || a.entry.title.localeCompare(b.entry.title));
-  for (const entry of undated) {
-    const r = matchRow(entry, terms);
-    if (r.ok) hits.push({ kind: "undated", entry, match: r.match });
-  }
-  return hits;
+  if (queryTerms(query).length === 0) return [];
+  return searchIndex(createSearchIndex(entries, undated), query);
 }
 
 /** Splits `text` into plain and highlighted parts for the given terms (case-insensitive). */

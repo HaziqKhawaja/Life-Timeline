@@ -1,13 +1,13 @@
 import type { MediaRef } from "./types";
 
 /** Same-origin URL that serves the image (see app/media/[...ref]/route.ts). */
-export function mediaUrl(ref: MediaRef): string {
+export function mediaUrl(ref: MediaRef, opts?: { thumb?: boolean }): string {
   const enc = encodeURIComponent;
   switch (ref.kind) {
     case "doc":
       return `/media/doc/${enc(ref.tabId)}/${enc(ref.objectId)}`;
     case "drive":
-      return `/media/drive/${enc(ref.fileId)}`;
+      return `/media/drive/${enc(ref.fileId)}${opts?.thumb ? "?size=thumb" : ""}`;
     case "mock":
       return `/media/mock/${enc(ref.seed)}`;
   }

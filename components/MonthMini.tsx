@@ -1,6 +1,7 @@
+import { memo } from "react";
 import { isSubtleBar, MONTH_NAMES, WEEKDAYS, type MonthLayout } from "@/lib/calendarLayout";
 import { dayMarkers, isCrowd } from "@/lib/dayMarkers";
-import type { Entry, ISODate } from "@/lib/types";
+import type { Entry, ISODate, Semester } from "@/lib/types";
 import { BookIcon, DayBadges, SuitcaseIcon } from "./DayIcons";
 import s from "./timeline.module.css";
 
@@ -8,9 +9,10 @@ interface Props {
   layout: MonthLayout;
   today: ISODate;
   colorOf: (tab: string) => string;
-  onOpen: () => void;
-  /** Opens this month's semester courses; omitted when the month has none. */
-  onOpenCourses?: () => void;
+  onOpen: (month: number) => void;
+  /** This month's semester courses, when it has any. */
+  semester?: Semester;
+  onOpenCourses?: (semester: Semester) => void;
 }
 
 const MAX_LANES = 4;
@@ -31,15 +33,16 @@ function dotTabs(entries: Entry[] | undefined): string[] {
   return [...new Set(entries.map((e) => e.tab))].slice(0, MAX_DOTS);
 }
 
-export default function MonthMini({ layout, today, colorOf, onOpen, onOpenCourses }: Props) {
+const MonthMini = memo(function MonthMini({ layout, today, colorOf, onOpen, semester, onOpenCourses }: Props) {
   const lanes = Math.min(layout.laneCount, MAX_LANES);
   const markers = dayMarkers(layout);
   const internship = isInternshipMonth(layout.year, layout.month);
+  const showCourses = Boolean(semester && onOpenCourses);
   return (
     <div className={s.monthWrap}>
       <button
         className={s.month}
-        onClick={onOpen}
+        onClick={() => onOpen(layout.month)}
         aria-label={`Open ${MONTH_NAMES[layout.month - 1]} ${layout.year}, ${layout.entryCount} entries`}
         style={{ "--lanes": lanes } as React.CSSProperties}
       >
@@ -101,15 +104,15 @@ export default function MonthMini({ layout, today, colorOf, onOpen, onOpenCourse
           ))}
         </div>
       </button>
-      {(internship || onOpenCourses) && (
+      {(internship || showCourses) && (
         <div className={s.cornerIcons}>
           {internship && (
             <span className={s.cornerIcon} data-tip="Gigadat Internship" role="img" aria-label="Gigadat Internship" tabIndex={0}>
               <SuitcaseIcon />
             </span>
           )}
-          {onOpenCourses && (
-            <button className={s.cornerIcon} data-tip="Courses this semester" aria-label="Courses this semester" onClick={onOpenCourses}>
+          {semester && onOpenCourses && (
+            <button className={s.cornerIcon} data-tip="Courses this semester" aria-label="Courses this semester" onClick={() => onOpenCourses(semester)}>
               <BookIcon />
             </button>
           )}
@@ -117,4 +120,6 @@ export default function MonthMini({ layout, today, colorOf, onOpen, onOpenCourse
       )}
     </div>
   );
-}
+});
+
+export default MonthMini;

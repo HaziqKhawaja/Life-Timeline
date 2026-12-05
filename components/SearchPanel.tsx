@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { formatRange } from "@/lib/calendarLayout";
-import { excerpt, highlight, queryTerms, search, type SearchHit } from "@/lib/search";
+import { createSearchIndex, excerpt, highlight, queryTerms, searchIndex, type SearchHit } from "@/lib/search";
 import type { Entry, UndatedEntry } from "@/lib/types";
 import { PeopleIcon } from "./DayIcons";
 import s from "./search.module.css";
@@ -45,9 +45,11 @@ export default function SearchPanel({ entries, undated, query, onQueryChange, co
     };
   }, [onClose]);
 
-  const terms = useMemo(() => queryTerms(query), [query]);
-  const hits = useMemo(() => search(entries, undated, query), [entries, undated, query]);
-  const shown = hits.slice(0, MAX_SHOWN);
+  const deferredQuery = useDeferredValue(query);
+  const index = useMemo(() => createSearchIndex(entries, undated), [entries, undated]);
+  const terms = useMemo(() => queryTerms(deferredQuery), [deferredQuery]);
+  const hits = useMemo(() => searchIndex(index, deferredQuery), [index, deferredQuery]);
+  const shown = useMemo(() => hits.slice(0, MAX_SHOWN), [hits]);
   const groups = useMemo(() => {
     const out: { label: string; items: { hit: SearchHit; index: number }[] }[] = [];
     shown.forEach((hit, index) => {

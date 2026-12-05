@@ -212,9 +212,11 @@ function credentials() {
   return { email, rawKey, docId: extractDocId(rawDoc) };
 }
 
-/** Authenticated request as the service account (read-only Docs + Drive). Never leaks the key. */
-async function googleRequest<T>(url: string, opts: { responseType?: "arraybuffer" } = {}) {
-  const { email, rawKey } = credentials();
+let cachedAuth: { key: string; auth: GoogleAuth } | null = null;
+
+function getGoogleAuth(email: string, rawKey: string): GoogleAuth {
+  const key = `${email}\0${rawKey}`;
+  if (cachedAuth?.key === key) return cachedAuth.auth;
   const auth = new GoogleAuth({
     credentials: { client_email: email, private_key: rawKey.replace(/\\n/g, "\n") },
     scopes: [
@@ -222,6 +224,14 @@ async function googleRequest<T>(url: string, opts: { responseType?: "arraybuffer
       "https://www.googleapis.com/auth/drive.readonly",
     ],
   });
+  cachedAuth = { key, auth };
+  return auth;
+}
+
+/** Authenticated request as the service account (read-only Docs + Drive). Never leaks the key. */
+async function googleRequest<T>(url: string, opts: { responseType?: "arraybuffer" } = {}) {
+  const { email, rawKey } = credentials();
+  const auth = getGoogleAuth(email, rawKey);
   try {
     const client = await auth.getClient();
     return await client.request<T>({ url, validateStatus: () => true, ...opts });
@@ -234,38 +244,59 @@ async function googleRequest<T>(url: string, opts: { responseType?: "arraybuffer
   }
 }
 
+/** Field masks so `documents.get` skips styles, headers, footers, and unused metadata. */
+const PARA_FIELDS =
+  "paragraph(elements(textRun(content,textStyle/link/url),person/personProperties(name,email),richLink/richLinkProperties(title,uri),dateElement/dateElementProperties/displayText,inlineObjectElement/inlineObjectId),positionedObjectIds)";
+const CELL_FIELDS = `${PARA_FIELDS},table/tableRows/tableCells/content(${PARA_FIELDS})`;
+const BODY_FIELDS = `body/content(${PARA_FIELDS},table/tableRows/tableCells/content(${CELL_FIELDS}))`;
+const IMAGE_FIELDS = "inlineObjects,positionedObjects";
+
+function tabFields(docTabFields: string, depth = 2): string {
+  const inner = `tabProperties(tabId,title),documentTab(${docTabFields})`;
+  return depth > 0 ? `${inner},childTabs(${tabFields(docTabFields, depth - 1)})` : inner;
+}
+
+// With includeTabsContent=true, Google rejects legacy top-level body/object fields in the mask.
+export const DOC_CONTENT_FIELDS = `title,tabs(${tabFields(BODY_FIELDS)})`;
+export const DOC_IMAGE_FIELDS = `tabs(${tabFields(IMAGE_FIELDS)})`;
+
 /** The raw `documents.get` response for the configured doc, with every tab's content. */
-export async function fetchDocJson(): Promise<unknown> {
+export async function fetchDocJson(fields?: string): Promise<unknown> {
   const { email, docId } = credentials();
-  const url = `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}?includeTabsContent=true`;
+  const params = new URLSearchParams({ includeTabsContent: "true" });
+  if (fields) params.set("fields", fields);
+  const url = `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}?${params}`;
   const res = await googleRequest<unknown>(url);
   if (res.status < 200 || res.status >= 300) {
+    const detail = (res.data as { error?: { message?: string } } | undefined)?.error?.message;
     const hint =
       res.status === 403 || res.status === 404
         ? ` Make sure the Google Docs API is enabled, the doc ID is correct, and share the doc with ${email} as Viewer.`
         : "";
-    throw new Error(`Google Docs API returned ${res.status} for doc ${docId}.${hint}`);
+    throw new Error(`Google Docs API returned ${res.status} for doc ${docId}${detail ? `: ${detail}` : ""}.${hint}`);
   }
   return res.data;
 }
 
 export async function fetchDocTabs(): Promise<DocTab[]> {
-  return docJsonToTabs(await fetchDocJson());
+  return docJsonToTabs(await fetchDocJson(DOC_CONTENT_FIELDS));
 }
 
-/** Longest side, in pixels, of the Drive images we serve (big enough for the full-screen viewer). */
-const DRIVE_IMAGE_SIZE = 1600;
+/** Longest side, in pixels, of full-size Drive images we serve (big enough for the full-screen viewer). */
+export const DRIVE_IMAGE_SIZE = 1600;
+/** Longest side, in pixels, for grid/card thumbnails. */
+export const DRIVE_THUMB_SIZE = 600;
 /** Vercel functions can't send a response over 4.5 MB; stay under it with some margin. */
 const MAX_RESPONSE_BYTES = 4_000_000;
 
 /**
- * A Drive image, resized by Google to DRIVE_IMAGE_SIZE (as JPEG, so HEIC works too),
+ * A Drive image, resized by Google to `size` px (as JPEG, so HEIC works too),
  * fetched as the service account. Falls back to the original file when Drive has no
  * thumbnail yet, if the original fits in a response. The file must be shared with the
  * service account (or be viewable by anyone with the link), and the Drive API must
  * be enabled. Returns null when it is missing, not shared, not an image, or too big.
  */
-export async function fetchDriveImage(fileId: string): Promise<{ bytes: ArrayBuffer; type: string } | null> {
+export async function fetchDriveImage(fileId: string, size = DRIVE_IMAGE_SIZE): Promise<{ bytes: ArrayBuffer; type: string } | null> {
   const base = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`;
   const meta = await googleRequest<{ mimeType?: string; size?: string; thumbnailLink?: string }>(
     `${base}?fields=mimeType,size,thumbnailLink&supportsAllDrives=true`,
@@ -278,13 +309,13 @@ export async function fetchDriveImage(fileId: string): Promise<{ bytes: ArrayBuf
     console.warn(`Drive file ${fileId}: HTTP ${meta.status}.${hint}`);
     return null;
   }
-  const { mimeType = "", size, thumbnailLink } = meta.data;
+  const { mimeType = "", size: fileSize, thumbnailLink } = meta.data;
   if (!mimeType.startsWith("image/")) return null;
 
   if (thumbnailLink) {
     // A signed, short-lived URL. Fetch it without the service account's auth header
     // (requests to it with that header hang).
-    const res = await fetch(thumbnailLink.replace(/=s\d+$/, `=s${DRIVE_IMAGE_SIZE}`), {
+    const res = await fetch(thumbnailLink.replace(/=s\d+$/, `=s${size}`), {
       signal: AbortSignal.timeout(15_000),
     }).catch(() => null);
     const type = res?.headers.get("content-type") ?? "";
@@ -292,8 +323,8 @@ export async function fetchDriveImage(fileId: string): Promise<{ bytes: ArrayBuf
     console.warn(`Drive file ${fileId}: resized image unavailable (HTTP ${res?.status ?? "error"}), trying the original.`);
   }
 
-  if (Number(size) > MAX_RESPONSE_BYTES) {
-    console.warn(`Drive file ${fileId}: original is ${(Number(size) / 1e6).toFixed(1)} MB, too big to serve.`);
+  if (Number(fileSize) > MAX_RESPONSE_BYTES) {
+    console.warn(`Drive file ${fileId}: original is ${(Number(fileSize) / 1e6).toFixed(1)} MB, too big to serve.`);
     return null;
   }
   const res = await googleRequest<ArrayBuffer>(`${base}?alt=media&supportsAllDrives=true`, { responseType: "arraybuffer" });

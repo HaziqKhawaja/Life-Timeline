@@ -75,7 +75,7 @@ export default function GalleryModal({ year, entries, colorOf, onClose, onPick }
                 <div className={s.grid}>
                   {list.flatMap((e) =>
                     e.media!.map((m, i) => (
-                      <Tile key={`${e.id}-${i}`} src={mediaUrl(m)} entry={e} color={colorOf(e.tab)} onClick={() => onPick(e)} />
+                      <Tile key={`${e.id}-${i}`} src={mediaUrl(m, { thumb: true })} entry={e} color={colorOf(e.tab)} onClick={() => onPick(e)} />
                     )),
                   )}
                 </div>

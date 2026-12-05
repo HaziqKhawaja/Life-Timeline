@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { excerpt, highlight, search } from "../search";
+import { createSearchIndex, excerpt, highlight, search, searchIndex } from "../search";
 import type { Entry, UndatedEntry } from "../types";
 
 const entry = (over: Partial<Entry> & { id: string; title: string; start: string }): Entry => ({
@@ -48,6 +48,12 @@ describe("search", () => {
   });
   it("leaves match undefined when only the title matched", () => {
     expect(search(entries, undated, "banff")[0].match).toBeUndefined();
+  });
+  it("produces the same results via a precomputed search index", () => {
+    const index = createSearchIndex(entries, undated);
+    expect(searchIndex(index, "banff sarim")).toEqual(search(entries, undated, "banff sarim"));
+    expect(searchIndex(index, "CAFE")).toEqual(search(entries, undated, "CAFE"));
+    expect(searchIndex(index, "uni")).toEqual(search(entries, undated, "uni"));
   });
 });
 
