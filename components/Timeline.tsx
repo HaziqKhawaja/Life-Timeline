@@ -352,6 +352,10 @@ export default function Timeline({ data, initialYear, initialEntry, today, sourc
 
         <div className={s.legend} role="group" aria-label="Show or hide tabs">
           {data.tabs.map((tab) => {
+            const count = countsByTab.get(tab) ?? 0;
+            const subs = subsByTab.get(tab) ?? [];
+            const activeSubs = selectedSubs.get(tab) ?? NO_SUBS;
+            if (count === 0 && !(activeSubs.size > 0 && subs.length > 0)) return null;
             const off = hidden.has(tab);
             if (data.subcategories[tab]) {
               return (
@@ -359,10 +363,10 @@ export default function Timeline({ data, initialYear, initialEntry, today, sourc
                   key={tab}
                   tab={tab}
                   color={colorOf(tab)}
-                  count={countsByTab.get(tab) ?? 0}
-                  subs={subsByTab.get(tab) ?? []}
+                  count={count}
+                  subs={subs}
                   off={off}
-                  selectedSubs={selectedSubs.get(tab) ?? NO_SUBS}
+                  selectedSubs={activeSubs}
                   onToggleTab={() => toggleSubTab(tab)}
                   onToggleSub={(sub) => toggleSub(tab, sub)}
                   onShowAll={() => showTab(tab)}
@@ -380,7 +384,7 @@ export default function Timeline({ data, initialYear, initialEntry, today, sourc
               >
                 <span className={s.legendSwatch} />
                 {tab}
-                <span className={s.legendCount}>{countsByTab.get(tab) ?? 0}</span>
+                <span className={s.legendCount}>{count}</span>
               </button>
             );
           })}
